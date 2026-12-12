@@ -193,7 +193,10 @@ final class GameSettings {
     }
 
     var launchExperience: LaunchExperience {
-        get { LaunchExperience(rawValue: defaults.integer(forKey: "launchExperience")) ?? .story }
+        get {
+            guard defaults.object(forKey: "launchExperience") != nil else { return .realLifeRP }
+            return LaunchExperience(rawValue: defaults.integer(forKey: "launchExperience")) ?? .realLifeRP
+        }
         set {
             defaults.set(newValue.rawValue, forKey: "launchExperience")
             gameMode = newValue.engineMode
@@ -253,6 +256,32 @@ final class GameSettings {
     var selectedOnlineMissionID: String {
         get { defaults.string(forKey: "selectedOnlineMissionID") ?? "fleeca" }
         set { defaults.set(newValue, forKey: "selectedOnlineMissionID") }
+    }
+    var rpRadioMHz: String {
+        get { defaults.string(forKey: "rpRadioMHz") ?? "104.5 MHz" }
+        set { defaults.set(newValue, forKey: "rpRadioMHz") }
+    }
+    var rpVoiceMode: Int {
+        // 0 Whisper (همس), 1 Normal (عادي), 2 Shout (صراخ)
+        get { defaults.object(forKey: "rpVoiceMode") as? Int ?? 1 }
+        set { defaults.set(min(max(newValue, 0), 2), forKey: "rpVoiceMode") }
+    }
+    var rpCitizenID: String {
+        get {
+            if let existing = defaults.string(forKey: "rpCitizenID"), !existing.isEmpty { return existing }
+            let id = "LS-\(Int.random(in: 10000...99999))"
+            defaults.set(id, forKey: "rpCitizenID")
+            return id
+        }
+        set { defaults.set(newValue, forKey: "rpCitizenID") }
+    }
+    var selectedServerName: String {
+        get { defaults.string(forKey: "selectedServerName") ?? "سرفر بغداد RP · العراق" }
+        set { defaults.set(newValue, forKey: "selectedServerName") }
+    }
+    var selectedServerIP: String {
+        get { defaults.string(forKey: "selectedServerIP") ?? "rp.baghdad-fivem.iq:30120" }
+        set { defaults.set(newValue, forKey: "selectedServerIP") }
     }
 
     // Graphics. The default comes from the measured device tier.

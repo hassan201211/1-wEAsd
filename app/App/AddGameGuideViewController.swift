@@ -316,7 +316,7 @@ class GuidePicture: UIView {
     static func appScreen(_ frame: CGRect) -> UIView {
         let view = screen(frame)
         view.backgroundColor = UIColor(red: 0.05, green: 0.07, blue: 0.14, alpha: 1)
-        view.addSubview(label("GTA V Port", 17, .heavy, frame: CGRect(x: 18, y: 14, width: frame.width - 36, height: 24)))
+        view.addSubview(label(Theme.appName, 17, .heavy, frame: CGRect(x: 18, y: 14, width: frame.width - 36, height: 24)))
         return view
     }
 }
@@ -331,7 +331,7 @@ private final class OpenFolderPicture: GuidePicture {
         app.addSubview(button)
         canvas.addSubview(app)
         files.addSubview(GuidePicture.label("‹ " + AppLanguage.choose("On My iPhone"), 13, color: GuidePicture.filesBlue, frame: CGRect(x: 14, y: 12, width: 200, height: 18)))
-        files.addSubview(GuidePicture.label("GTA V Port", 24, .bold, frame: CGRect(x: 14, y: 34, width: 230, height: 30)))
+        files.addSubview(GuidePicture.label(Theme.appName, 24, .bold, frame: CGRect(x: 14, y: 34, width: 230, height: 30)))
         files.addSubview(GuidePicture.icon("folder", 54, color: UIColor(white: 1, alpha: 0.18), frame: CGRect(x: 80, y: 82, width: 100, height: 90)))
         canvas.addSubview(files)
         beat(0.6) { self.finger.alpha = 1; self.point(at: CGPoint(x: 160, y: 114)) }
@@ -399,7 +399,7 @@ private final class MovePicture: GuidePicture {
     private let menu = UIView(frame: CGRect(x: 96, y: 94, width: 150, height: 84))
     private let moveItem = UIView(frame: CGRect(x: 0, y: 28, width: 150, height: 28))
     private let sheet = UIView(frame: CGRect(x: 0, y: 40, width: 260, height: 164))
-    private let portRow = GuidePicture.row("folder.fill", "GTA V Port", color: GuidePicture.filesBlue, frame: CGRect(x: 26, y: 78, width: 222, height: 36))
+    private let portRow = GuidePicture.row("folder.fill", Theme.appName, color: GuidePicture.filesBlue, frame: CGRect(x: 26, y: 78, width: 222, height: 36))
     private let sheetMove = UILabel()
 
     override func build() {
@@ -472,9 +472,9 @@ private final class ComeBackPicture: GuidePicture {
 
     override func build() {
         back.addSubview(GuidePicture.icon("arrowtriangle.backward.fill", 9, color: .white, frame: CGRect(x: 0, y: 0, width: 14, height: 22)))
-        back.addSubview(GuidePicture.label("GTA V Port", 12, .semibold, frame: CGRect(x: 16, y: 0, width: 88, height: 22)))
+        back.addSubview(GuidePicture.label(Theme.appName, 12, .semibold, frame: CGRect(x: 16, y: 0, width: 88, height: 22)))
         files.addSubview(back)
-        files.addSubview(GuidePicture.label("GTA V Port", 24, .bold, frame: CGRect(x: 14, y: 40, width: 230, height: 30)))
+        files.addSubview(GuidePicture.label(Theme.appName, 24, .bold, frame: CGRect(x: 14, y: 40, width: 230, height: 30)))
         files.addSubview(GuidePicture.row("doc.zipper", "GTA V.zip", color: UIColor(white: 0.8, alpha: 1), frame: CGRect(x: 12, y: 82, width: 236, height: 40)))
         canvas.addSubview(files)
         app.addSubview(GuidePicture.icon("magnifyingglass", 34, color: UIColor(white: 1, alpha: 0.5), frame: CGRect(x: 80, y: 80, width: 100, height: 70)))

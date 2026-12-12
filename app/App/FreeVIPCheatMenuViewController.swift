@@ -187,7 +187,7 @@ final class FreeVIPCheatMenuViewController: UIViewController {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         contentScroll.addSubview(contentStack)
 
-        let sidebarW: CGFloat = Theme.isPad ? 210 : 158
+        let sidebarW: CGFloat = Theme.isPad ? 210 : (Theme.isCompactPhone ? 134 : 158)
         let safe = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
             dimView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -197,8 +197,8 @@ final class FreeVIPCheatMenuViewController: UIViewController {
 
             panel.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             panel.centerYAnchor.constraint(equalTo: safe.centerYAnchor),
-            panel.widthAnchor.constraint(equalTo: safe.widthAnchor, multiplier: Theme.isPad ? 0.78 : 0.90),
-            panel.heightAnchor.constraint(equalTo: safe.heightAnchor, multiplier: Theme.isPad ? 0.80 : 0.88),
+            panel.widthAnchor.constraint(equalTo: safe.widthAnchor, multiplier: Theme.isPad ? 0.78 : (Theme.isCompactPhone ? 0.95 : 0.90)),
+            panel.heightAnchor.constraint(equalTo: safe.heightAnchor, multiplier: Theme.isPad ? 0.80 : (Theme.isCompactPhone ? 0.92 : 0.88)),
 
             header.topAnchor.constraint(equalTo: root.topAnchor),
             header.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),

@@ -273,10 +273,10 @@ jobs:
           codesign --force --sign - --entitlements App/Free.entitlements --generate-entitlement-der "$APP"
           mkdir -p Build/IPA/Payload
           ditto "$APP" Build/IPA/Payload/PlayGTA5Native.app
-          (cd Build/IPA && zip -qry ../../GTA5Port.ipa Payload)
+          (cd Build/IPA && zip -qry ../../FIVE-RP.ipa Payload)
 
-      - name: Upload GTA5Port.ipa
+      - name: Upload FIVE-RP.ipa
         uses: actions/upload-artifact@v4
         with:
-          name: GTA5Port-iOS
-          path: app/GTA5Port.ipa
+          name: FIVE-RP-iOS
+          path: app/FIVE-RP.ipa

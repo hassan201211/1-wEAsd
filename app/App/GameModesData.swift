@@ -310,3 +310,111 @@ struct FiveMJob: Equatable {
                  reward: 95_000, targetX: -425, targetY: 1123, symbol: "dollarsign.circle.fill"),
     ]
 }
+
+// MARK: - FiveM RP & GTA Online Server Directory
+
+struct GameServerEntry: Equatable {
+    let id: String
+    let nameAr: String
+    let nameEn: String
+    let ip: String
+    let players: Int
+    let maxPlayers: Int
+    let pingMs: Int
+    let tagsAr: [String]
+    let tagsEn: [String]
+    let imageName: String
+    let isRP: Bool
+
+    var name: String { AppLanguage.tr(ar: nameAr, en: nameEn) }
+    var tags: [String] { AppLanguage.isArabic ? tagsAr : tagsEn }
+
+    static let fivemRPServers: [GameServerEntry] = [
+        GameServerEntry(
+            id: "baghdad_rp",
+            nameAr: "سرفر بغداد RP · العراق", nameEn: "Baghdad RP · Iraq",
+            ip: "rp.baghdad-fivem.iq:30120", players: 118, maxPlayers: 128, pingMs: 19,
+            tagsAr: ["عصابات", "نقال", "سيارات", "شرطة"], tagsEn: ["Gangs", "Phone", "Cars", "LSPD"],
+            imageName: "HeroFiveMRP", isRP: true
+        ),
+        GameServerEntry(
+            id: "ls_real_rp",
+            nameAr: "سرفر لوس سانتوس الواقعي", nameEn: "Los Santos Real Life RP",
+            ip: "ls-reallife.fivem.me:30120", players: 96, maxPlayers: 128, pingMs: 26,
+            tagsAr: ["اقتصاد واقعي", "كراجات", "وظائف"], tagsEn: ["Economy", "Garages", "Jobs"],
+            imageName: "HeroUltimate", isRP: true
+        ),
+        GameServerEntry(
+            id: "mafia_pro_rp",
+            nameAr: "سرفر المافيا والعصابات Pro", nameEn: "Cartel & Gangs Pro RP",
+            ip: "mafia-pro.fivem.me:30120", players: 124, maxPlayers: 128, pingMs: 24,
+            tagsAr: ["حروب مناطق", "عقود كبرى", "بدون غش"], tagsEn: ["Turf Wars", "Contracts", "Fair RP"],
+            imageName: "HeroOnline", isRP: true
+        ),
+        GameServerEntry(
+            id: "gulf_vip_rp",
+            nameAr: "سرفر الخليج VIP RP", nameEn: "Gulf VIP Roleplay",
+            ip: "gulf-vip.fivem.me:30120", players: 84, maxPlayers: 128, pingMs: 32,
+            tagsAr: ["سيارات معدلة", "شرطة LSPD", "خريطة حقيقية"], tagsEn: ["Tuners", "LSPD", "Real Map"],
+            imageName: "HeroStory", isRP: true
+        ),
+    ]
+
+    static let onlineServers: [GameServerEntry] = [
+        GameServerEntry(
+            id: "me_heist_1",
+            nameAr: "سرفر الشرق الأوسط 1 · الهيستات", nameEn: "Middle East #1 · Heists",
+            ip: "me1.gtaonline.session:6672", players: 54, maxPlayers: 64, pingMs: 21,
+            tagsAr: ["سطو كازينو", "بنك فليكا", "مهام أونلاين"], tagsEn: ["Casino Heist", "Fleeca", "Missions"],
+            imageName: "HeroOnline", isRP: false
+        ),
+        GameServerEntry(
+            id: "iq_freeroam",
+            nameAr: "سرفر العراق · تجول حر ومهام", nameEn: "Iraq · Online Free Roam",
+            ip: "iq.gtaonline.session:6672", players: 61, maxPlayers: 64, pingMs: 18,
+            tagsAr: ["تجول حر", "سباقات", "مهام ليستر"], tagsEn: ["Free Roam", "Races", "Lester"],
+            imageName: "HeroUltimate", isRP: false
+        ),
+        GameServerEntry(
+            id: "cayo_ops",
+            nameAr: "سرفر كايو بيريكو والعمليات الكبرى", nameEn: "Cayo Perico & Big Ops",
+            ip: "cayo.gtaonline.session:6672", players: 42, maxPlayers: 64, pingMs: 29,
+            tagsAr: ["كايو بيريكو", "باسيفيك", "مكافآت ×2"], tagsEn: ["Cayo Perico", "Pacific", "2x Cash"],
+            imageName: "HeroStory", isRP: false
+        ),
+        GameServerEntry(
+            id: "private_invite",
+            nameAr: "جلسة خاصة · دعوة أصدقاء", nameEn: "Invite-Only Session",
+            ip: "private.local:6672", players: 1, maxPlayers: 32, pingMs: 5,
+            tagsAr: ["جلسة خاصة", "استضافة", "مهام أونلاين"], tagsEn: ["Private", "Host", "Online Ops"],
+            imageName: "HeroFiveMRP", isRP: false
+        ),
+    ]
+}
+
+// MARK: - Real Los Santos RP Map Zones (for FiveM RP Interactive Map)
+
+struct RPMapZone {
+    let titleAr: String
+    let titleEn: String
+    let detailAr: String
+    let detailEn: String
+    let x: Float
+    let y: Float
+    let symbol: String
+    let color: UIColor
+
+    var title: String { AppLanguage.tr(ar: titleAr, en: titleEn) }
+    var detail: String { AppLanguage.tr(ar: detailAr, en: detailEn) }
+
+    static let all: [RPMapZone] = [
+        RPMapZone(titleAr: "مركز شرطة LSPD", titleEn: "Mission Row LSPD", detailAr: "المقر الرئيسي للشرطة والدوريات", detailEn: "Main Police HQ & Patrol Dispatch", x: 428, y: -981, symbol: "star.circle.fill", color: .systemBlue),
+        RPMapZone(titleAr: "معرض السيارات والكراج", titleEn: "Luxury Car Dealership", detailAr: "شراء واستدعاء سيارات الحياة الواقعية", detailEn: "Buy & deliver custom RP vehicles", x: -56, y: -1096, symbol: "car.2.fill", color: .systemCyan),
+        RPMapZone(titleAr: "برج بنك ميز (Maze Bank)", titleEn: "Maze Bank Tower", detailAr: "الحساب البنكي والرواتب والتحويلات", detailEn: "Central RP Bank & Business Hub", x: -75, y: -818, symbol: "banknote.fill", color: Theme.vipEmerald),
+        RPMapZone(titleAr: "حي عصابة فاميليز (GSF)", titleEn: "Grove Street Families", detailAr: "شارع غروف · منطقة سيطرة فاميليز", detailEn: "Grove Street Turf HQ", x: -128, y: -1604, symbol: "shield.lefthalf.filled", color: .systemGreen),
+        RPMapZone(titleAr: "حي عصابة بالاس (Ballas)", titleEn: "East Side Ballas Turf", detailAr: "منطقة ديفيس · مقر عصابة بالاس", detailEn: "Davis · Ballas Territory", x: 102, y: -1938, symbol: "flame.fill", color: Theme.rpPurple),
+        RPMapZone(titleAr: "مستشفى بيلبوكس EMS", titleEn: "Pillbox Hill EMS Hospital", detailAr: "مركز الإسعاف والعلاج الطبي", detailEn: "Emergency Medical Center", x: 298, y: -584, symbol: "cross.case.fill", color: .systemRed),
+        RPMapZone(titleAr: "مطار لوس سانتوس الدولي LSIA", titleEn: "Los Santos Intl Airport", detailAr: "توصيل VIP والطيران المدني", detailEn: "VIP Chauffeur & Aviation Hub", x: -1038, y: -2738, symbol: "airplane", color: .systemOrange),
+        RPMapZone(titleAr: "ميناء لوس سانتوس", titleEn: "Los Santos Docks", detailAr: "شحنات الميناء وعقود التهريب", detailEn: "Port Cargo & Smuggling Contracts", x: 1185, y: -3102, symbol: "shippingbox.fill", color: .systemYellow),
+    ]
+}

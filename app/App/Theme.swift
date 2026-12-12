@@ -3,6 +3,7 @@ import UIKit
 /// Official PlayStation 5 / Rockstar Games / Apple Design dark obsidian & crisp white theme.
 /// Adapts spacing, typography, and corner geometry cleanly across iPhone and iPad.
 enum Theme {
+    static let appName = "FIVE RP"
     static let telegramURL = URL(string: "https://t.me/fivestarport")!
     static let appVersion: String = {
         let info = Bundle.main.infoDictionary
@@ -12,6 +13,10 @@ enum Theme {
         || (ProcessInfo.processInfo.environment["PG_LITE"].map { $0 != "0" } ?? false)
 
     static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    /// Compact iPhones (iPhone 8 / SE 2 & 3 / X / XS / 12 mini / 13 mini: short side <= 390pt).
+    static var isCompactPhone: Bool {
+        !isPad && min(UIScreen.main.bounds.width, UIScreen.main.bounds.height) <= 390
+    }
 
     // Official Console Obsidian & Crisp White / Platinum Palette
     static let accent = UIColor(red: 0.96, green: 0.97, blue: 0.99, alpha: 1)         // Crisp Console White
@@ -31,14 +36,14 @@ enum Theme {
     static let panelStroke = UIColor(white: 1, alpha: 0.15)
 
     static func display(_ size: CGFloat, _ weight: UIFont.Weight = .heavy) -> UIFont {
-        let scaled = isPad ? size * 1.12 : size
+        let scaled = isPad ? size * 1.12 : (isCompactPhone ? size * 0.88 : size)
         let base = UIFont.systemFont(ofSize: scaled, weight: weight)
         let descriptor = base.fontDescriptor.withDesign(.default) ?? base.fontDescriptor
         return UIFont(descriptor: descriptor, size: scaled)
     }
 
     static func body(_ size: CGFloat = 15, _ weight: UIFont.Weight = .regular) -> UIFont {
-        let scaled = isPad ? size * 1.08 : size
+        let scaled = isPad ? size * 1.08 : (isCompactPhone ? size * 0.90 : size)
         return .systemFont(ofSize: scaled, weight: weight)
     }
 

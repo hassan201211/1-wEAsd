@@ -156,12 +156,16 @@ struct DeviceTier {
     /// Their 4 GB siblings already get Ultra Performance from the memory rule. Rechecked for v1.5.2 (GTA-242, 2026-10-17
     /// to 27, presets with 150 sessions or more): no other iPhone reaches critical in 15% of its sessions above its
     /// lowest preset (iPhone 11 Pro Max 16% and 15 Pro 15% only on Ultra Performance itself), so the table stays.
-    static let heatCeiling: [String: GraphicsPreset] = ["iPhone13,4": .lite, "iPhone13,3": .battery]
-    /// 4 GB iPhones (an app limit under 2,600 MB): Ultra Performance's memory settings and resolution on every preset (GTA-241).
-    /// Above it, Performance at 2,098 MB evicted and reloaded textures about 20,000 times a minute and the road
-    /// vanished under the car (Kevin's iPhone at a 2,098 MB cap, 2026-10-27); 27% of these phones' sessions in the
-    /// last 10 days ran a preset above Ultra Performance.
-    var lowMemory: Bool { GraphicsPreset.liteAvailable && memoryLimitMB < 2600 }
+    static let heatCeiling: [String: GraphicsPreset] = [
+        // iPhone 8 / 8 Plus / X (2–3 GB RAM, A11) & iPad 9th Gen (3 GB RAM, A13): start safely on Ultra Performance (Lite)
+        "iPhone10,1": .lite, "iPhone10,4": .lite,
+        "iPhone10,2": .lite, "iPhone10,5": .lite,
+        "iPhone10,3": .lite, "iPhone10,6": .lite,
+        "iPad12,1": .lite, "iPad12,2": .lite,
+        "iPhone13,4": .lite, "iPhone13,3": .battery
+    ]
+    /// 2–4 GB devices (iPhone 8/8+/X, iPad 9th Gen, or app limit under 2,600 MB): keep Ultra Performance memory settings so the game runs reliably without crashing.
+    var lowMemory: Bool { GraphicsPreset.liteAvailable && (memoryLimitMB < 2600 || physicalMemoryMB <= 3200) }
     /// Every preset can be chosen; those above the recommended one show a warning.
     var allowed: [GraphicsPreset] { GraphicsPreset.available }
     /// Presets shown with a warning because they may run out of memory or heat up.
@@ -274,8 +278,18 @@ enum GraphicsConfiguration {
         // settings, the benchmark: evict asks 172 per 10 s instead of 2,600, files loaded twice as often, and a lower
         // footprint and peak than before. Switches already set (tests) win.
         if settings.tier.lowMemory {
-            for (name, value) in [("PG_GUARD_RESERVE_MB", "192"), ("PG_SHARED_TABLES", "1"), ("PG_HEAP_RETURN_MIN_KB", "16"), ("PG_BC_COPY_TEXELS", "4096")]
-            where getenv(name) == nil {
+            let ultraLow = settings.tier.physicalMemoryMB <= 2400 // iPhone 8 (2 GB RAM)
+            var lowMemEnv: [(String, String)] = [
+                ("PG_GUARD_RESERVE_MB", ultraLow ? "144" : "192"),
+                ("PG_SHARED_TABLES", "1"),
+                ("PG_HEAP_RETURN_MIN_KB", "16"),
+                ("PG_BC_COPY_TEXELS", "4096"),
+            ]
+            if settings.tier.physicalMemoryMB <= 3200 {
+                // iPhone 8 / 8 Plus / X & iPad 9th Gen: also shrink replay/debug heaps to preserve Jetsam headroom.
+                lowMemEnv.append(("PG_SMALL_ENGINE_HEAPS", "1"))
+            }
+            for (name, value) in lowMemEnv where getenv(name) == nil {
                 setenv(name, value, 1)
             }
         }

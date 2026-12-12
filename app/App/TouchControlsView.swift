@@ -267,8 +267,11 @@ final class TouchControlsView: UIView {
     /// The control selected in the layout editor (drawn with a highlight).
     weak var highlighted: ControlButton? { didSet { updateHighlight() } }
     var openSettings: (() -> Void)?
-    /// Tapping the in-game minimap opens the Full Free VIP Cheat Menu (when enabled in Settings).
-    var openCheatMenu: (() -> Void)?
+    /// Called whenever the player taps the in-game minimap so the host shows the 2-button dock (Cheats + Edit Controls) right under the normal GTA map.
+    var onMinimapTapped: (() -> Void)?
+    /// In FiveM Real Life RP mode ONLY, the Phone button opens the distinct FiveM RP Smartphone instead of GTA V's original phone.
+    /// In Story Mode and GTA Online, the original untouched GTA V phone opens normally.
+    var openFiveMPhone: (() -> Void)?
     /// A line for the log when the game state behind the situational buttons changes.
     var hintsChanged: ((String) -> Void)?
     private(set) var context = ControlContext.onFoot
@@ -1242,6 +1245,12 @@ final class TouchControlsView: UIView {
         case enter where context.flying:
             exitHoldStart = now
         case phone:
+            // Story Mode & Online keep the 100% original GTA V phone untouched.
+            // Only FiveM Real Life RP replaces it with the custom FiveM RP Smartphone OS.
+            if GameSettings.shared.launchExperience == .realLifeRP, let openFiveMPhone {
+                DispatchQueue.main.async { openFiveMPhone() }
+                return
+            }
             if gamePhoneOut && !phoneDock {
                 // A phone the player didn't open (a call): the dock (answer, hang up) opens on request.
                 phoneDock = true
@@ -1331,12 +1340,8 @@ final class TouchControlsView: UIView {
 
     private func endTouch(_ id: ObjectIdentifier) {
         if let tap = mapTaps.removeValue(forKey: id), CACurrentMediaTime() - tap.since < 0.3 {
-            if GameSettings.shared.minimapOpensCheats, let openCheatMenu {
-                hintsChanged?("Minimap tapped: opening Free VIP Cheat Menu.")
-                DispatchQueue.main.async { openCheatMenu() }
-            } else {
-                openFullMap()
-            }
+            openFullMap()
+            DispatchQueue.main.async { self.onMinimapTapped?() }
         }
         guard let role = roles.removeValue(forKey: id) else { return }
         dragOrigins[id] = nil

@@ -516,9 +516,9 @@ final class SettingsViewController: UITableViewController {
                 cell.accessoryView = button
                 cell.selectionStyle = .none
             case .minimapCheats:
-                content.text = AppLanguage.tr(ar: "الضغط على الخريطة يفتح قائمة الغش VIP", en: "Minimap tap opens Free VIP Cheat Menu")
-                content.secondaryText = AppLanguage.tr(ar: "اضغط الخريطة داخل اللعبة لفتح كل خيارات الغش المجانية والـ VIP", en: "Tap the in-game minimap for instant Free VIP cheats (Full Map stays inside)")
-                cell.accessoryView = toggle(settings.minimapOpensCheats, label: AppLanguage.tr(ar: "قائمة الغش من الخريطة", en: "Minimap cheat menu")) { [weak self] in
+                content.text = AppLanguage.tr(ar: "خيارات أسفل الخريطة (الغش وتعديل الأزرار)", en: "Quick bar under Map (Cheats & Controls)")
+                content.secondaryText = AppLanguage.tr(ar: "عند الضغط على الخريطة تفتح خريطة GTA العادية وأسفلها زران: واجهات الغش VIP + تعديل الأزرار", en: "Tapping the minimap opens the GTA map with two quick buttons below it: Free VIP Cheats & Edit Controls")
+                cell.accessoryView = toggle(settings.minimapOpensCheats, label: AppLanguage.tr(ar: "خيارات أسفل الخريطة", en: "Map quick bar")) { [weak self] in
                     self?.settings.minimapOpensCheats = $0
                 }
                 cell.selectionStyle = .none

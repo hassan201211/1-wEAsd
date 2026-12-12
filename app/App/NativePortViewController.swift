@@ -185,6 +185,12 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
     private let touchControls = TouchControlsView(frame: .zero)
     /// Compact top bar for FiveM Real Life RP (Phone/Garage/Gangs) and GTA Online Missions.
     private let modeOverlay = InGameModeOverlayView()
+    /// 2-option dock shown right beneath the normal GTA full-screen map when tapping the minimap:
+    /// (1) Free VIP Cheat Menu, (2) Edit Controls Layout.
+    private let mapActionBar = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterialDark))
+    private let mapCheatsButton = UIButton(type: .system)
+    private let mapLayoutButton = UIButton(type: .system)
+    private var mapBarShownAt: CFTimeInterval = 0
     private var activeRPJob: FiveMJob?
     private var modeTelemetryTimer: Timer?
     private var initialExperienceSetupDone = false
@@ -509,6 +515,19 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
             self.present(nav, animated: true)
         }
         home.onImportZip = { [weak self] in self?.showGameFiles() }
+        home.onOpenServerBrowser = { [weak self] experience in
+            guard let self, !self.engineStarted, self.presentedViewController == nil else { return }
+            let browser = ServerBrowserViewController(experience: experience)
+            browser.onJoinServer = { [weak self] server in
+                guard let self else { return }
+                GameSettings.shared.launchExperience = experience
+                GameSettings.shared.sandboxMap = 0 // Always load the full real Los Santos map for FiveM RP & Online
+                self.appendLog("Server Browser: joining \(server.name) (\(server.ip)) in \(experience.title).")
+                self.refreshModeChoice()
+                self.startEngine()
+            }
+            self.present(browser, animated: true)
+        }
         home.onMap = { [weak self] index in
             guard let self, !self.engineStarted else { return }
             GameSettings.shared.sandboxMap = index
@@ -520,7 +539,7 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
             self.refreshModeChoice()
         }
         if GameSettings.shared.gameModeChoice == nil {
-            GameSettings.shared.gameModeChoice = .story
+            GameSettings.shared.gameModeChoice = GameSettings.shared.launchExperience.engineMode
         }
         updateServerStatus()
         // Automation: --forget-game-folder starts with no game folder chosen (download and Continue tests, GTA-93).
@@ -566,7 +585,8 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
         touchControls.isHidden = true
         touchControls.inputChanged = { [weak self] in self?.pollController() }
         touchControls.openSettings = { [weak self] in self?.showSettings() }
-        touchControls.openCheatMenu = { [weak self] in self?.showFreeVIPCheatMenu() }
+        touchControls.onMinimapTapped = { [weak self] in self?.showMapActionBar() }
+        touchControls.openFiveMPhone = { [weak self] in self?.showFiveMPhone() }
         touchControls.hintsChanged = { [weak self] line in self?.appendLog(line) }
         KeyboardMouse.shared.start()
         KeyboardMouse.shared.changed = { [weak self] in
@@ -586,6 +606,7 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
         modeOverlay.onQuickCar = { [weak self] in self?.spawnQuickExperienceVehicle() }
         modeOverlay.onOpenOnlineMissions = { [weak self] in self?.showOnlineMissionsHub() }
         modeOverlay.onOpenCheats = { [weak self] in self?.showFreeVIPCheatMenu() }
+        setupMapActionBar()
         // Under the touch layer, which keeps only Settings and Mods while this scheme is on (GTA-195).
         controllerPad.frame = view.bounds
         controllerPad.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -678,9 +699,9 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
         try? Data().write(to: logFile!)
         LogWriter.shared.open(logFile!)
         #if targetEnvironment(macCatalyst)
-        appendLog("GTA V Port \(Theme.appVersion) on macOS \(UIDevice.current.systemVersion) (Mac app)")
+        appendLog("\(Theme.appName) \(Theme.appVersion) on macOS \(UIDevice.current.systemVersion) (Mac app)")
         #else
-        appendLog("GTA V Port \(Theme.appVersion) on iOS \(UIDevice.current.systemVersion)")
+        appendLog("\(Theme.appName) \(Theme.appVersion) on iOS \(UIDevice.current.systemVersion)")
         #endif
         appendLog("Native UIKit + Metal host. Engine compiled into the app; no WebView or JIT.")
         appendLog("Metal device: \(device?.name ?? "unavailable")")
@@ -999,6 +1020,7 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
         PGAttachMetalLayer(Unmanaged.passUnretained(metalView.layer).toOpaque())
         DispatchQueue.main.async { [weak self] in self?.updateExternalDisplay(resize: false) }
         launchButton.isEnabled = false
+        home.setLaunching(true)
         home.settingsButton.isHidden = true
         home.layoutButton.isHidden = true
         engineStarted = true
@@ -1063,7 +1085,7 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
             guard let data = GameFolder.open() else {
                 appendLog("The game folder on this iPhone can't be opened any more. Choose it again.")
                 showWhenFree(title: AppLanguage.choose("Game files not found"), message: AppLanguage.choose("The game folder was moved or deleted. Put it back in Files › On My iPhone › GTA V Port, or pick it again."))
-                GameFolder.clear(); updateServerStatus(); launchButton.isEnabled = true; launchButton.setTitle(AppLanguage.tr(ar: "العب الآن", en: "Play Now"), for: .normal)
+                GameFolder.clear(); updateServerStatus(); engineStarted = false; home.setLaunching(false); launchButton.isEnabled = true; launchButton.setTitle(AppLanguage.tr(ar: "العب الآن", en: "Play Now"), for: .normal)
                 return
             }
             PGSetLocalGameFolder(data.path)
@@ -1552,7 +1574,9 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
     /// Play needs game files and a chosen mode.
     private func updatePlayEnabled() {
         let server = Self.isServerAddress(GameSettings.shared.assetServer)
-        launchButton.isEnabled = !engineStarted && !GameInstallManager.shared.isRunning && (GameFolder.isChosen || server) && GameSettings.shared.gameModeChoice != nil
+        let ready = !engineStarted && !GameInstallManager.shared.isRunning && (GameFolder.isChosen || server) && GameSettings.shared.gameModeChoice != nil
+        launchButton.isEnabled = ready
+        home.setServerButtonEnabled(!engineStarted && !GameInstallManager.shared.isRunning)
     }
     static func isServerAddress(_ text: String) -> Bool {
         guard let url = URL(string: text), let scheme = url.scheme?.lowercased(), let host = url.host else { return false }
@@ -1857,6 +1881,7 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
         // The 1.3 home and its new widgets own their own labels.
         home.refreshLanguage()
         touchControls.refreshLanguage()
+        refreshMapActionBarLanguage()
         if engineStarted { modeOverlay.configure(for: GameSettings.shared.launchExperience) }
         refreshModeChoice()
         updateServerStatus()
@@ -1998,6 +2023,7 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
         }
         let navigation = UINavigationController(rootViewController: controller)
         Theme.styleNavigation(navigation)
+        navigation.modalPresentationStyle = .fullScreen
         present(navigation, animated: true)
     }
     /// Cheats › Spawn vehicle: the game thread spawns it once play resumes (NativeVehicleSpawn.inc).
@@ -2057,12 +2083,12 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
                 let totalCash = Int32(min(s.rpBankBalance + s.rpCashBalance, Int(Int32.max)))
                 PGSetPlayerCash(totalCash)
                 if gang.id == "lspd" { _ = PGSetPersistentCheatEnabled(PGCheatNeverWanted, true) }
-                self.showModeToast(AppLanguage.tr(ar: "أهلاً بك في الحياة الواقعية FiveM · [\(gang.tag)] \(gang.name)",
-                                                  en: "Welcome to FiveM RP · [\(gang.tag)] \(gang.name)"))
+                self.showModeToast(AppLanguage.tr(ar: "أهلاً بك في \(s.selectedServerName) · [\(gang.tag)] \(gang.name)",
+                                                  en: "Connected to \(s.selectedServerName) · [\(gang.tag)] \(gang.name)"))
             } else if exp == .online {
                 let mission = OnlineMission.byID(s.selectedOnlineMissionID)
-                self.showModeToast(AppLanguage.tr(ar: "GTA Online · المهمة النشطة: \(mission.title)",
-                                                  en: "GTA Online · Active: \(mission.title)"))
+                self.showModeToast(AppLanguage.tr(ar: "\(s.selectedServerName) · المهمة: \(mission.title)",
+                                                  en: "\(s.selectedServerName) · Active: \(mission.title)"))
             }
         }
 
@@ -2114,7 +2140,9 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
     }
 
     private func showFreeVIPCheatMenu() {
-        guard engineStarted, presentedViewController == nil else { return }
+        // Cheats are disabled in FiveM Real Life RP mode for realistic roleplay.
+        guard engineStarted, presentedViewController == nil, GameSettings.shared.launchExperience != .realLifeRP else { return }
+        hideMapActionBar()
         touchControls.reset()
         controllerPad.reset()
         let menu = FreeVIPCheatMenuViewController()
@@ -2205,6 +2233,100 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
             let gang = FiveMGang.byID(s.rpGangID)
             let car = FiveMVehicle.byModel(gang.defaultVehicle) ?? FiveMVehicle.catalog[0]
             spawnVehicleByHash(car.hash, title: car.name, enter: true)
+        }
+    }
+
+    private func setupMapActionBar() {
+        mapActionBar.layer.cornerRadius = 18
+        mapActionBar.layer.cornerCurve = .continuous
+        mapActionBar.clipsToBounds = true
+        mapActionBar.layer.borderWidth = 1
+        mapActionBar.layer.borderColor = UIColor(white: 1, alpha: 0.22).cgColor
+        mapActionBar.isHidden = true
+        mapActionBar.alpha = 0
+        mapActionBar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(mapActionBar)
+
+        func stylePill(_ btn: UIButton, symbol: String, primary: Bool) {
+            var cfg = UIButton.Configuration.filled()
+            cfg.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: Theme.isCompactPhone ? 12 : 14, weight: .bold))
+            cfg.imagePadding = 7
+            cfg.cornerStyle = .capsule
+            cfg.baseBackgroundColor = primary ? .white : UIColor(white: 1, alpha: 0.14)
+            cfg.baseForegroundColor = primary ? .black : .white
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: Theme.isCompactPhone ? 8 : 10, leading: Theme.isCompactPhone ? 13 : 18, bottom: Theme.isCompactPhone ? 8 : 10, trailing: Theme.isCompactPhone ? 13 : 18)
+            cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
+                var a = a; a.font = Theme.body(Theme.isCompactPhone ? 12.5 : 13.5, .bold); return a
+            }
+            btn.configuration = cfg
+        }
+
+        stylePill(mapCheatsButton, symbol: "crown.fill", primary: true)
+        mapCheatsButton.addAction(UIAction { [weak self] _ in
+            self?.showFreeVIPCheatMenu()
+        }, for: .touchUpInside)
+
+        stylePill(mapLayoutButton, symbol: "hand.tap.fill", primary: false)
+        mapLayoutButton.addAction(UIAction { [weak self] _ in
+            self?.hideMapActionBar()
+            self?.showLayoutEditor()
+        }, for: .touchUpInside)
+
+        let closeBtn = UIButton(type: .system)
+        closeBtn.setImage(UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .bold)), for: .normal)
+        closeBtn.tintColor = UIColor(white: 1, alpha: 0.78)
+        closeBtn.backgroundColor = UIColor(white: 1, alpha: 0.10)
+        closeBtn.layer.cornerRadius = 15
+        closeBtn.widthAnchor.constraint(equalToConstant: 30).isActive = true
+        closeBtn.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        closeBtn.addAction(UIAction { [weak self] _ in self?.hideMapActionBar() }, for: .touchUpInside)
+
+        let stack = UIStackView(arrangedSubviews: [mapCheatsButton, mapLayoutButton, closeBtn])
+        stack.axis = .horizontal
+        stack.spacing = Theme.isCompactPhone ? 8 : 10
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        mapActionBar.contentView.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            mapActionBar.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            mapActionBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: Theme.isCompactPhone ? -10 : -16),
+
+            stack.topAnchor.constraint(equalTo: mapActionBar.contentView.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: mapActionBar.contentView.bottomAnchor, constant: -8),
+            stack.leadingAnchor.constraint(equalTo: mapActionBar.contentView.leadingAnchor, constant: 10),
+            stack.trailingAnchor.constraint(equalTo: mapActionBar.contentView.trailingAnchor, constant: -10),
+        ])
+        refreshMapActionBarLanguage()
+    }
+
+    private func refreshMapActionBarLanguage() {
+        mapCheatsButton.configuration?.title = AppLanguage.tr(ar: "واجهات الغش VIP", en: "Free VIP Cheats")
+        mapLayoutButton.configuration?.title = AppLanguage.tr(ar: "تعديل الأزرار", en: "Edit Controls")
+    }
+
+    private func showMapActionBar() {
+        guard engineStarted, GameSettings.shared.minimapOpensCheats else { return }
+        mapBarShownAt = CACurrentMediaTime()
+        // No cheats in FiveM Real Life RP: only show Edit Controls under the map in RP mode.
+        let isRP = GameSettings.shared.launchExperience == .realLifeRP
+        mapCheatsButton.isHidden = isRP
+        refreshMapActionBarLanguage()
+        view.bringSubviewToFront(mapActionBar)
+        mapActionBar.isHidden = false
+        mapActionBar.transform = CGAffineTransform(translationX: 0, y: 18)
+        UIView.animate(withDuration: 0.25, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0.4) {
+            self.mapActionBar.alpha = 1
+            self.mapActionBar.transform = .identity
+        }
+    }
+
+    private func hideMapActionBar() {
+        guard !mapActionBar.isHidden else { return }
+        UIView.animate(withDuration: 0.18, animations: {
+            self.mapActionBar.alpha = 0
+        }) { _ in
+            self.mapActionBar.isHidden = true
         }
     }
 
@@ -2408,6 +2530,10 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
         }
         let elapsed = lastControllerPoll.map { now - $0 } ?? (1.0 / 60.0)
         lastControllerPoll = now
+        // Hide the 2-option map dock automatically once the player closes the GTA map and returns to play.
+        if !mapActionBar.isHidden, now - mapBarShownAt > 2.2, !PGPauseMenuActive() {
+            hideMapActionBar()
+        }
         let gameStatus = PGGameStatus()
         // A long respawn or story load looked like a freeze (GTA-50): say it's loading.
         let loading = engineStarted && PGLoadSceneSeconds() >= 3 && gameStatus & 1 != 0 && gameStatus & 16 == 0

@@ -1,10 +1,15 @@
 import UIKit
 
-/// Live In-Game Overlay Bar + Full FiveM Real Life Smartphone UI (Gangs, Garage/Dealership,
-/// Maze Bank, RP Jobs & Contracts, 911/EMS, Realism Weather) + GTA Online Missions Hub.
-/// Designed cleanly for both iPhone and iPad in landscape.
+/// Live In-Game Overlay Bar + Distinct FiveM Real Life RP HUD & FiveM Pro OS Smartphone
+/// (Gangs, Garage/Dealership, Maze Bank, Birdy RP City Feed, Radio MHz, Citizen ID Card,
+/// RP Jobs & Contracts, 911/EMS & Realism) + GTA Online Missions Hub.
+///
+/// NOTE:
+/// - Story Mode & GTA Online keep the 100% ORIGINAL untouched GTA V in-game smartphone.
+/// - FiveM Real Life RP replaces everything with a distinct FiveM HUD + FiveM Smartphone OS.
+/// - Fully responsive from iPhone 8 (667×375pt) & iPad 9th Gen (1080×810pt) up to the newest Pro models.
 
-// MARK: - Compact In-Game Top Mode Overlay (FiveM RP & GTA Online)
+// MARK: - In-Game Mode Overlay (Top Bar + Distinct Bottom FiveM Status HUD)
 
 final class InGameModeOverlayView: UIView {
     var onOpenPhone: (() -> Void)?
@@ -17,6 +22,11 @@ final class InGameModeOverlayView: UIView {
     private let primaryLabel = UILabel()
     private let secondaryLabel = UILabel()
     private let actionsStack = UIStackView()
+
+    // Distinct FiveM-only bottom-center status HUD (Hunger, Thirst, Radio MHz, Voice Range)
+    private let fivemStatusBar = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    private let fivemStatusLabel = UILabel()
+
     private var mode: GameSettings.LaunchExperience = .story
 
     override init(frame: CGRect) {
@@ -27,7 +37,7 @@ final class InGameModeOverlayView: UIView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// Pass touches outside the compact pill bar straight through to the game / touch controls.
+    /// Pass touches outside the compact HUD pills straight through to the game / touch controls.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)
         return hit === self ? nil : hit
@@ -51,7 +61,7 @@ final class InGameModeOverlayView: UIView {
         primaryLabel.textColor = .white
         primaryLabel.lineBreakMode = .byTruncatingTail
 
-        secondaryLabel.font = .monospacedDigitSystemFont(ofSize: 10.5, weight: .semibold)
+        secondaryLabel.font = .monospacedDigitSystemFont(ofSize: Theme.isCompactPhone ? 9.5 : 10.5, weight: .semibold)
         secondaryLabel.textColor = Theme.secondaryText
         secondaryLabel.lineBreakMode = .byTruncatingTail
 
@@ -60,25 +70,49 @@ final class InGameModeOverlayView: UIView {
         textStack.spacing = 1
 
         actionsStack.axis = .horizontal
-        actionsStack.spacing = 6
+        actionsStack.spacing = Theme.isCompactPhone ? 4 : 6
         actionsStack.alignment = .center
 
         let mainRow = UIStackView(arrangedSubviews: [badgeDot, textStack, actionsStack])
         mainRow.axis = .horizontal
-        mainRow.spacing = 9
+        mainRow.spacing = Theme.isCompactPhone ? 6 : 9
         mainRow.alignment = .center
         mainRow.translatesAutoresizingMaskIntoConstraints = false
         bar.contentView.addSubview(mainRow)
 
+        // FiveM-only bottom RP status strip (Hunger, Thirst, Radio Frequency, Voice Proximity)
+        fivemStatusBar.layer.cornerRadius = 13
+        fivemStatusBar.layer.cornerCurve = .continuous
+        fivemStatusBar.clipsToBounds = true
+        fivemStatusBar.layer.borderWidth = 1
+        fivemStatusBar.layer.borderColor = Theme.rpPurple.withAlphaComponent(0.45).cgColor
+        fivemStatusBar.isUserInteractionEnabled = false
+        fivemStatusBar.isHidden = true
+        fivemStatusBar.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(fivemStatusBar)
+
+        fivemStatusLabel.font = .monospacedDigitSystemFont(ofSize: Theme.isCompactPhone ? 9.5 : 10.5, weight: .bold)
+        fivemStatusLabel.textColor = UIColor(white: 1, alpha: 0.92)
+        fivemStatusLabel.textAlignment = .center
+        fivemStatusLabel.translatesAutoresizingMaskIntoConstraints = false
+        fivemStatusBar.contentView.addSubview(fivemStatusLabel)
+
         NSLayoutConstraint.activate([
             bar.centerXAnchor.constraint(equalTo: centerXAnchor),
-            bar.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 6),
-            bar.widthAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.widthAnchor, multiplier: Theme.isPad ? 0.62 : 0.72),
+            bar.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: Theme.isCompactPhone ? 4 : 6),
+            bar.widthAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.widthAnchor, multiplier: Theme.isPad ? 0.64 : (Theme.isCompactPhone ? 0.80 : 0.74)),
 
             mainRow.topAnchor.constraint(equalTo: bar.contentView.topAnchor, constant: 5),
             mainRow.bottomAnchor.constraint(equalTo: bar.contentView.bottomAnchor, constant: -5),
-            mainRow.leadingAnchor.constraint(equalTo: bar.contentView.leadingAnchor, constant: 12),
-            mainRow.trailingAnchor.constraint(equalTo: bar.contentView.trailingAnchor, constant: -8),
+            mainRow.leadingAnchor.constraint(equalTo: bar.contentView.leadingAnchor, constant: 10),
+            mainRow.trailingAnchor.constraint(equalTo: bar.contentView.trailingAnchor, constant: -7),
+
+            fivemStatusBar.centerXAnchor.constraint(equalTo: centerXAnchor),
+            fivemStatusBar.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: Theme.isCompactPhone ? -4 : -8),
+            fivemStatusLabel.topAnchor.constraint(equalTo: fivemStatusBar.contentView.topAnchor, constant: 4),
+            fivemStatusLabel.bottomAnchor.constraint(equalTo: fivemStatusBar.contentView.bottomAnchor, constant: -4),
+            fivemStatusLabel.leadingAnchor.constraint(equalTo: fivemStatusBar.contentView.leadingAnchor, constant: 11),
+            fivemStatusLabel.trailingAnchor.constraint(equalTo: fivemStatusBar.contentView.trailingAnchor, constant: -11),
         ])
     }
 
@@ -88,8 +122,11 @@ final class InGameModeOverlayView: UIView {
         switch experience {
         case .story:
             isHidden = true
+            fivemStatusBar.isHidden = true
         case .online:
+            // Online keeps the original GTA V smartphone untouched; only shows mission controls here.
             isHidden = false
+            fivemStatusBar.isHidden = true
             badgeDot.backgroundColor = Theme.vipEmerald
             actionsStack.addArrangedSubview(makeMiniButton(AppLanguage.tr(ar: "المهام", en: "Missions"), symbol: "target") { [weak self] in
                 self?.onOpenOnlineMissions?()
@@ -102,17 +139,16 @@ final class InGameModeOverlayView: UIView {
             })
             refreshTelemetry(playerPos: nil, activeJob: nil)
         case .realLifeRP:
+            // FiveM RP: completely distinct FiveM HUD + custom FiveM Smartphone OS!
             isHidden = false
+            fivemStatusBar.isHidden = false
             let gang = FiveMGang.byID(GameSettings.shared.rpGangID)
             badgeDot.backgroundColor = gang.color
-            actionsStack.addArrangedSubview(makeMiniButton(AppLanguage.tr(ar: "النقال", en: "Phone"), symbol: "iphone") { [weak self] in
+            actionsStack.addArrangedSubview(makeMiniButton(AppLanguage.tr(ar: "نقال 5M", en: "5M Phone"), symbol: "iphone.gen3", tint: Theme.rpPurple) { [weak self] in
                 self?.onOpenPhone?()
             })
             actionsStack.addArrangedSubview(makeMiniButton(AppLanguage.tr(ar: "كراجي", en: "Garage"), symbol: "car.fill") { [weak self] in
                 self?.onQuickCar?()
-            })
-            actionsStack.addArrangedSubview(makeMiniButton(AppLanguage.tr(ar: "غش VIP", en: "VIP"), symbol: "crown.fill") { [weak self] in
-                self?.onOpenCheats?()
             })
             refreshTelemetry(playerPos: nil, activeJob: nil)
         }
@@ -137,31 +173,37 @@ final class InGameModeOverlayView: UIView {
             let gang = FiveMGang.byID(s.rpGangID)
             badgeDot.backgroundColor = gang.color
             let total = s.rpBankBalance + s.rpCashBalance
-            primaryLabel.text = "[\(gang.tag)] \(s.rpCharacterName) · $\(Self.fmt(total))"
+            primaryLabel.text = "\(s.selectedServerName) · [\(gang.tag)] \(s.rpCharacterName) · $\(Self.fmt(total))"
             if let job = activeJob {
                 if let pos = playerPos {
                     let dist = Int(hypot(Double(pos.0 - job.targetX), Double(pos.1 - job.targetY)))
-                    secondaryLabel.text = AppLanguage.tr(ar: "مهمة: \(job.title) · \(dist)m · +$\(Self.fmt(job.reward))",
-                                                         en: "Contract: \(job.title) · \(dist)m · +$\(Self.fmt(job.reward))")
+                    secondaryLabel.text = AppLanguage.tr(ar: "عقد RP: \(job.title) · \(dist)m · +$\(Self.fmt(job.reward))",
+                                                         en: "RP Contract: \(job.title) · \(dist)m · +$\(Self.fmt(job.reward))")
                 } else {
                     secondaryLabel.text = "\(job.title) · +$\(Self.fmt(job.reward))"
                 }
             } else {
-                secondaryLabel.text = AppLanguage.tr(ar: "\(gang.name) · افتح النقال للسيارات والعصابات",
-                                                     en: "\(gang.name) · Open Phone for Gangs & Cars")
+                secondaryLabel.text = AppLanguage.tr(ar: "\(gang.name) · ID: \(s.rpCitizenID)",
+                                                     en: "\(gang.name) · ID: \(s.rpCitizenID)")
             }
+            let voice = [
+                AppLanguage.tr(ar: "همس", en: "Whisper"),
+                AppLanguage.tr(ar: "عادي", en: "Normal"),
+                AppLanguage.tr(ar: "صراخ", en: "Shout"),
+            ][s.rpVoiceMode]
+            fivemStatusLabel.text = "🍔 96%  ·  💧 92%  ·  📻 \(s.rpRadioMHz)  ·  🎙 \(voice)"
         }
     }
 
-    private func makeMiniButton(_ title: String, symbol: String, action: @escaping () -> Void) -> UIButton {
+    private func makeMiniButton(_ title: String, symbol: String, tint: UIColor = UIColor(white: 1, alpha: 0.16), action: @escaping () -> Void) -> UIButton {
         var cfg = UIButton.Configuration.filled()
         cfg.title = title
-        cfg.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 10.5, weight: .bold))
+        cfg.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold))
         cfg.imagePadding = 4
         cfg.cornerStyle = .capsule
-        cfg.baseBackgroundColor = UIColor(white: 1, alpha: 0.16)
+        cfg.baseBackgroundColor = tint
         cfg.baseForegroundColor = .white
-        cfg.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 9, bottom: 5, trailing: 9)
+        cfg.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: Theme.isCompactPhone ? 7 : 9, bottom: 5, trailing: Theme.isCompactPhone ? 7 : 9)
         cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
             var a = a; a.font = Theme.body(10.5, .bold); return a
         }
@@ -174,11 +216,11 @@ final class InGameModeOverlayView: UIView {
     }
 }
 
-// MARK: - FiveM Real Life Smartphone UI (النقال)
+// MARK: - Distinct FiveM Pro OS Smartphone (ONLY in Real Life RP Mode)
 
 final class FiveMPhoneViewController: UIViewController {
     enum AppScreen {
-        case home, gangs, garage, bank, jobs, emergency, realism
+        case home, gangs, garage, bank, birdy, jobs, radio, idCard, emergency
     }
 
     var activeJob: FiveMJob?
@@ -194,6 +236,15 @@ final class FiveMPhoneViewController: UIViewController {
     private let dimView = UIView()
     private let phoneShell = UIView()
     private let screenView = UIView()
+    private let wallpaperGradient = GradientView(
+        colors: [
+            UIColor(red: 0.11, green: 0.06, blue: 0.22, alpha: 1),
+            UIColor(red: 0.05, green: 0.06, blue: 0.12, alpha: 1),
+            UIColor(red: 0.03, green: 0.09, blue: 0.14, alpha: 1),
+        ],
+        locations: [0, 0.52, 1],
+        horizontal: false
+    )
     private let statusBarLabel = UILabel()
     private let navTitleLabel = UILabel()
     private let backButton = UIButton(type: .system)
@@ -202,6 +253,12 @@ final class FiveMPhoneViewController: UIViewController {
     private let toastLabel = UILabel()
     private var currentScreen: AppScreen = .home
     private var selectedGarageCategory: FiveMVehicle.Category = .supercar
+
+    private static var cityTweets: [(author: String, handle: String, body: String)] = [
+        ("شرطة لوس سانتوس LSPD", "@LSPD_RP", "تحذير أمني: مطاردة عالية السرعة في وسط المدينة قرب برج ميز بنك!"),
+        ("عصابة فاميليز", "@GroveStreet_GSF", "شارع غروف تحت السيطرة الكاملة — التجمع بالكراج الليلة."),
+        ("معرض فاينوود VIP", "@LS_Motors", "وصول شحنة سوبر كارز جديدة (Zentorno / T20 / Adder) متوفرة الآن بالكراج!"),
+    ]
 
     override var prefersStatusBarHidden: Bool { true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
@@ -223,59 +280,64 @@ final class FiveMPhoneViewController: UIViewController {
     }
 
     private func setupPhone() {
-        dimView.backgroundColor = UIColor.black.withAlphaComponent(0.52)
+        dimView.backgroundColor = UIColor.black.withAlphaComponent(0.50)
         dimView.translatesAutoresizingMaskIntoConstraints = false
         dimView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(closePhone)))
         view.addSubview(dimView)
 
-        // Realistic iPhone bezel styled like FiveM smartphone
-        phoneShell.backgroundColor = UIColor(red: 0.08, green: 0.085, blue: 0.10, alpha: 1)
-        phoneShell.layer.cornerRadius = 34
+        // Distinct FiveM Pro OS titanium-violet smartphone chassis (completely different from GTA V's original phone)
+        phoneShell.backgroundColor = UIColor(red: 0.10, green: 0.09, blue: 0.16, alpha: 1)
+        phoneShell.layer.cornerRadius = Theme.isCompactPhone ? 28 : 34
         phoneShell.layer.cornerCurve = .continuous
-        phoneShell.layer.borderWidth = 3
-        phoneShell.layer.borderColor = UIColor(white: 1, alpha: 0.24).cgColor
-        phoneShell.layer.shadowColor = UIColor.black.cgColor
-        phoneShell.layer.shadowOpacity = 0.7
-        phoneShell.layer.shadowRadius = 24
+        phoneShell.layer.borderWidth = 2.6
+        phoneShell.layer.borderColor = Theme.rpPurple.withAlphaComponent(0.75).cgColor
+        phoneShell.layer.shadowColor = Theme.rpPurple.cgColor
+        phoneShell.layer.shadowOpacity = 0.35
+        phoneShell.layer.shadowRadius = 22
         phoneShell.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(phoneShell)
 
-        screenView.backgroundColor = UIColor(red: 0.05, green: 0.06, blue: 0.085, alpha: 1)
-        screenView.layer.cornerRadius = 28
+        screenView.backgroundColor = Theme.night
+        screenView.layer.cornerRadius = Theme.isCompactPhone ? 22 : 28
         screenView.layer.cornerCurve = .continuous
         screenView.clipsToBounds = true
         screenView.translatesAutoresizingMaskIntoConstraints = false
         phoneShell.addSubview(screenView)
 
-        // Dynamic Island pill
+        wallpaperGradient.translatesAutoresizingMaskIntoConstraints = false
+        screenView.addSubview(wallpaperGradient)
+
+        // Dynamic Island
         let island = UIView()
         island.backgroundColor = .black
-        island.layer.cornerRadius = 8
+        island.layer.cornerRadius = 7.5
         island.translatesAutoresizingMaskIntoConstraints = false
         screenView.addSubview(island)
 
-        statusBarLabel.text = "5G · FiveM RP"
-        statusBarLabel.font = .monospacedDigitSystemFont(ofSize: 10, weight: .bold)
-        statusBarLabel.textColor = UIColor(white: 1, alpha: 0.8)
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        statusBarLabel.text = "\(formatter.string(from: Date())) · 5M OS"
+        statusBarLabel.font = .monospacedDigitSystemFont(ofSize: 9.5, weight: .bold)
+        statusBarLabel.textColor = UIColor(white: 1, alpha: 0.88)
         statusBarLabel.translatesAutoresizingMaskIntoConstraints = false
         screenView.addSubview(statusBarLabel)
 
         let closeBtn = UIButton(type: .system)
-        closeBtn.setImage(UIImage(systemName: "xmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)), for: .normal)
-        closeBtn.tintColor = UIColor(white: 1, alpha: 0.7)
+        closeBtn.setImage(UIImage(systemName: "xmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)), for: .normal)
+        closeBtn.tintColor = UIColor(white: 1, alpha: 0.78)
         closeBtn.translatesAutoresizingMaskIntoConstraints = false
         closeBtn.addAction(UIAction { [weak self] _ in self?.closePhone() }, for: .touchUpInside)
         screenView.addSubview(closeBtn)
 
-        backButton.setImage(UIImage(systemName: "chevron.backward", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)), for: .normal)
-        backButton.setTitle(AppLanguage.tr(ar: " رجوع", en: " Home"), for: .normal)
+        backButton.setImage(UIImage(systemName: "chevron.backward", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)), for: .normal)
+        backButton.setTitle(AppLanguage.tr(ar: " الرئيسية", en: " Home"), for: .normal)
         backButton.tintColor = .white
-        backButton.titleLabel?.font = Theme.body(12.5, .bold)
+        backButton.titleLabel?.font = Theme.body(12, .bold)
         backButton.translatesAutoresizingMaskIntoConstraints = false
         backButton.addAction(UIAction { [weak self] _ in self?.navigate(to: .home) }, for: .touchUpInside)
         screenView.addSubview(backButton)
 
-        navTitleLabel.font = Theme.display(16, .heavy)
+        navTitleLabel.font = Theme.display(15.5, .heavy)
         navTitleLabel.textColor = .white
         navTitleLabel.textAlignment = .center
         navTitleLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -287,11 +349,11 @@ final class FiveMPhoneViewController: UIViewController {
         screenView.addSubview(contentScroll)
 
         contentStack.axis = .vertical
-        contentStack.spacing = 9
+        contentStack.spacing = Theme.isCompactPhone ? 7 : 9
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         contentScroll.addSubview(contentStack)
 
-        toastLabel.font = Theme.body(11.5, .bold)
+        toastLabel.font = Theme.body(11, .bold)
         toastLabel.textColor = .black
         toastLabel.backgroundColor = Theme.vipEmerald
         toastLabel.textAlignment = .center
@@ -301,14 +363,14 @@ final class FiveMPhoneViewController: UIViewController {
         toastLabel.translatesAutoresizingMaskIntoConstraints = false
         screenView.addSubview(toastLabel)
 
-        // Home indicator bar
         let homeIndicator = UIView()
         homeIndicator.backgroundColor = UIColor(white: 1, alpha: 0.45)
         homeIndicator.layer.cornerRadius = 2
         homeIndicator.translatesAutoresizingMaskIntoConstraints = false
         screenView.addSubview(homeIndicator)
 
-        let phoneW: CGFloat = Theme.isPad ? 390 : 320
+        // Adapts cleanly from iPhone 8 (667x375pt) & iPad 9th Gen (1080x810pt) up to Pro Max / iPad Pro
+        let phoneW: CGFloat = Theme.isPad ? 395 : (Theme.isCompactPhone ? 286 : 322)
         let safe = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
             dimView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -316,42 +378,47 @@ final class FiveMPhoneViewController: UIViewController {
             dimView.topAnchor.constraint(equalTo: view.topAnchor),
             dimView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            phoneShell.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: Theme.isPad ? -28 : -16),
-            phoneShell.topAnchor.constraint(equalTo: safe.topAnchor, constant: 10),
-            phoneShell.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -10),
+            phoneShell.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: Theme.isPad ? -28 : (Theme.isCompactPhone ? -10 : -16)),
+            phoneShell.topAnchor.constraint(equalTo: safe.topAnchor, constant: Theme.isCompactPhone ? 6 : 10),
+            phoneShell.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: Theme.isCompactPhone ? -6 : -10),
             phoneShell.widthAnchor.constraint(equalToConstant: phoneW),
 
-            screenView.topAnchor.constraint(equalTo: phoneShell.topAnchor, constant: 7),
-            screenView.bottomAnchor.constraint(equalTo: phoneShell.bottomAnchor, constant: -7),
-            screenView.leadingAnchor.constraint(equalTo: phoneShell.leadingAnchor, constant: 7),
-            screenView.trailingAnchor.constraint(equalTo: phoneShell.trailingAnchor, constant: -7),
+            screenView.topAnchor.constraint(equalTo: phoneShell.topAnchor, constant: 6),
+            screenView.bottomAnchor.constraint(equalTo: phoneShell.bottomAnchor, constant: -6),
+            screenView.leadingAnchor.constraint(equalTo: phoneShell.leadingAnchor, constant: 6),
+            screenView.trailingAnchor.constraint(equalTo: phoneShell.trailingAnchor, constant: -6),
 
-            island.topAnchor.constraint(equalTo: screenView.topAnchor, constant: 8),
+            wallpaperGradient.leadingAnchor.constraint(equalTo: screenView.leadingAnchor),
+            wallpaperGradient.trailingAnchor.constraint(equalTo: screenView.trailingAnchor),
+            wallpaperGradient.topAnchor.constraint(equalTo: screenView.topAnchor),
+            wallpaperGradient.bottomAnchor.constraint(equalTo: screenView.bottomAnchor),
+
+            island.topAnchor.constraint(equalTo: screenView.topAnchor, constant: 7),
             island.centerXAnchor.constraint(equalTo: screenView.centerXAnchor),
-            island.widthAnchor.constraint(equalToConstant: 74),
-            island.heightAnchor.constraint(equalToConstant: 16),
+            island.widthAnchor.constraint(equalToConstant: 68),
+            island.heightAnchor.constraint(equalToConstant: 15),
 
-            statusBarLabel.leadingAnchor.constraint(equalTo: screenView.leadingAnchor, constant: 14),
+            statusBarLabel.leadingAnchor.constraint(equalTo: screenView.leadingAnchor, constant: 12),
             statusBarLabel.centerYAnchor.constraint(equalTo: island.centerYAnchor),
 
-            closeBtn.trailingAnchor.constraint(equalTo: screenView.trailingAnchor, constant: -12),
+            closeBtn.trailingAnchor.constraint(equalTo: screenView.trailingAnchor, constant: -10),
             closeBtn.centerYAnchor.constraint(equalTo: island.centerYAnchor),
 
-            backButton.topAnchor.constraint(equalTo: island.bottomAnchor, constant: 10),
-            backButton.leadingAnchor.constraint(equalTo: screenView.leadingAnchor, constant: 12),
+            backButton.topAnchor.constraint(equalTo: island.bottomAnchor, constant: 8),
+            backButton.leadingAnchor.constraint(equalTo: screenView.leadingAnchor, constant: 10),
 
             navTitleLabel.centerYAnchor.constraint(equalTo: backButton.centerYAnchor),
             navTitleLabel.centerXAnchor.constraint(equalTo: screenView.centerXAnchor),
 
             toastLabel.topAnchor.constraint(equalTo: backButton.bottomAnchor, constant: 4),
-            toastLabel.leadingAnchor.constraint(equalTo: screenView.leadingAnchor, constant: 16),
-            toastLabel.trailingAnchor.constraint(equalTo: screenView.trailingAnchor, constant: -16),
-            toastLabel.heightAnchor.constraint(equalToConstant: 24),
+            toastLabel.leadingAnchor.constraint(equalTo: screenView.leadingAnchor, constant: 14),
+            toastLabel.trailingAnchor.constraint(equalTo: screenView.trailingAnchor, constant: -14),
+            toastLabel.heightAnchor.constraint(equalToConstant: 23),
 
-            contentScroll.topAnchor.constraint(equalTo: backButton.bottomAnchor, constant: 10),
-            contentScroll.leadingAnchor.constraint(equalTo: screenView.leadingAnchor, constant: 12),
-            contentScroll.trailingAnchor.constraint(equalTo: screenView.trailingAnchor, constant: -12),
-            contentScroll.bottomAnchor.constraint(equalTo: homeIndicator.topAnchor, constant: -8),
+            contentScroll.topAnchor.constraint(equalTo: backButton.bottomAnchor, constant: 8),
+            contentScroll.leadingAnchor.constraint(equalTo: screenView.leadingAnchor, constant: 10),
+            contentScroll.trailingAnchor.constraint(equalTo: screenView.trailingAnchor, constant: -10),
+            contentScroll.bottomAnchor.constraint(equalTo: homeIndicator.topAnchor, constant: -6),
 
             contentStack.topAnchor.constraint(equalTo: contentScroll.contentLayoutGuide.topAnchor),
             contentStack.bottomAnchor.constraint(equalTo: contentScroll.contentLayoutGuide.bottomAnchor),
@@ -359,9 +426,9 @@ final class FiveMPhoneViewController: UIViewController {
             contentStack.trailingAnchor.constraint(equalTo: contentScroll.contentLayoutGuide.trailingAnchor),
             contentStack.widthAnchor.constraint(equalTo: contentScroll.frameLayoutGuide.widthAnchor),
 
-            homeIndicator.bottomAnchor.constraint(equalTo: screenView.bottomAnchor, constant: -6),
+            homeIndicator.bottomAnchor.constraint(equalTo: screenView.bottomAnchor, constant: -5),
             homeIndicator.centerXAnchor.constraint(equalTo: screenView.centerXAnchor),
-            homeIndicator.widthAnchor.constraint(equalToConstant: 96),
+            homeIndicator.widthAnchor.constraint(equalToConstant: 90),
             homeIndicator.heightAnchor.constraint(equalToConstant: 4),
         ])
     }
@@ -374,7 +441,7 @@ final class FiveMPhoneViewController: UIViewController {
 
         switch screen {
         case .home:
-            navTitleLabel.text = AppLanguage.tr(ar: "نقال الحياة الواقعية", en: "FiveM Phone")
+            navTitleLabel.text = AppLanguage.tr(ar: "نقال FiveM Pro", en: "FiveM Pro OS")
             buildHomeScreen()
         case .gangs:
             navTitleLabel.text = AppLanguage.tr(ar: "العصابات والفصائل", en: "Gangs & Factions")
@@ -383,17 +450,23 @@ final class FiveMPhoneViewController: UIViewController {
             navTitleLabel.text = AppLanguage.tr(ar: "الكراج والمعرض", en: "Garage & Dealer")
             buildGarageScreen()
         case .bank:
-            navTitleLabel.text = AppLanguage.tr(ar: "بنك ميز (Maze Bank)", en: "Maze Bank")
+            navTitleLabel.text = AppLanguage.tr(ar: "بنك ميز RP", en: "Maze Bank RP")
             buildBankScreen()
+        case .birdy:
+            navTitleLabel.text = AppLanguage.tr(ar: "أخبار المدينة · Birdy", en: "Birdy City Feed")
+            buildBirdyScreen()
         case .jobs:
             navTitleLabel.text = AppLanguage.tr(ar: "الوظائف والمهام", en: "RP Contracts")
             buildJobsScreen()
+        case .radio:
+            navTitleLabel.text = AppLanguage.tr(ar: "الراديو واللاسلكي", en: "FiveM Radio")
+            buildRadioScreen()
+        case .idCard:
+            navTitleLabel.text = AppLanguage.tr(ar: "الهوية والجواز", en: "Citizen ID Card")
+            buildIDCardScreen()
         case .emergency:
-            navTitleLabel.text = AppLanguage.tr(ar: "الشرطة والطوارئ 911", en: "911 / Emergency")
+            navTitleLabel.text = AppLanguage.tr(ar: "911 والواقعية", en: "911 & Realism")
             buildEmergencyScreen()
-        case .realism:
-            navTitleLabel.text = AppLanguage.tr(ar: "الطقس والواقعية", en: "Realism & Weather")
-            buildRealismScreen()
         }
     }
 
@@ -401,50 +474,52 @@ final class FiveMPhoneViewController: UIViewController {
         let s = GameSettings.shared
         let gang = FiveMGang.byID(s.rpGangID)
 
-        // RP Identity Card
+        // FiveM RP Status Widget Card
         let idCard = UIView()
-        idCard.backgroundColor = UIColor(white: 1, alpha: 0.08)
-        idCard.layer.cornerRadius = 16
+        idCard.backgroundColor = UIColor(white: 1, alpha: 0.09)
+        idCard.layer.cornerRadius = 15
         idCard.layer.borderWidth = 1
-        idCard.layer.borderColor = gang.color.withAlphaComponent(0.55).cgColor
+        idCard.layer.borderColor = gang.color.withAlphaComponent(0.6).cgColor
 
         let nameLbl = UILabel()
         nameLbl.text = "\(s.rpCharacterName) · [\(gang.tag)]"
-        nameLbl.font = Theme.display(14, .bold)
+        nameLbl.font = Theme.display(13.5, .bold)
         nameLbl.textColor = .white
 
         let subLbl = UILabel()
-        subLbl.text = "\(gang.name) · $\(InGameModeOverlayView.fmt(s.rpBankBalance + s.rpCashBalance))"
-        subLbl.font = Theme.body(11.5, .semibold)
+        subLbl.text = "\(gang.name) · $\(InGameModeOverlayView.fmt(s.rpBankBalance + s.rpCashBalance)) · 📻 \(s.rpRadioMHz)"
+        subLbl.font = Theme.body(10.5, .semibold)
         subLbl.textColor = gang.color
 
         let stack = UIStackView(arrangedSubviews: [nameLbl, subLbl])
         stack.axis = .vertical
-        stack.spacing = 3
+        stack.spacing = 2
         stack.translatesAutoresizingMaskIntoConstraints = false
         idCard.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: idCard.topAnchor, constant: 10),
-            stack.bottomAnchor.constraint(equalTo: idCard.bottomAnchor, constant: -10),
-            stack.leadingAnchor.constraint(equalTo: idCard.leadingAnchor, constant: 12),
-            stack.trailingAnchor.constraint(equalTo: idCard.trailingAnchor, constant: -12),
+            stack.topAnchor.constraint(equalTo: idCard.topAnchor, constant: 9),
+            stack.bottomAnchor.constraint(equalTo: idCard.bottomAnchor, constant: -9),
+            stack.leadingAnchor.constraint(equalTo: idCard.leadingAnchor, constant: 11),
+            stack.trailingAnchor.constraint(equalTo: idCard.trailingAnchor, constant: -11),
         ])
         contentStack.addArrangedSubview(idCard)
 
-        // 2x3 iOS-style FiveM Apps Grid
+        // 2x4 FiveM Pro OS App Grid (8 authentic FiveM RP apps)
         let apps: [(String, String, UIColor, AppScreen)] = [
             (AppLanguage.tr(ar: "العصابات", en: "Gangs"), "person.3.fill", Theme.rpPurple, .gangs),
             (AppLanguage.tr(ar: "الكراج والسيارات", en: "Garage"), "car.2.fill", Theme.hudBlue, .garage),
-            (AppLanguage.tr(ar: "البنك", en: "Maze Bank"), "banknote.fill", Theme.vipEmerald, .bank),
-            (AppLanguage.tr(ar: "المهام", en: "Contracts"), "flag.checkered", UIColor.systemOrange, .jobs),
-            (AppLanguage.tr(ar: "طوارئ 911", en: "911 / EMS"), "star.circle.fill", UIColor.systemRed, .emergency),
-            (AppLanguage.tr(ar: "الواقعية", en: "Realism"), "cloud.sun.rain.fill", UIColor.systemTeal, .realism),
+            (AppLanguage.tr(ar: "بنك ميز", en: "Maze Bank"), "banknote.fill", Theme.vipEmerald, .bank),
+            (AppLanguage.tr(ar: "أخبار المدينة", en: "Birdy RP"), "bubble.left.and.bubble.right.fill", UIColor.systemCyan, .birdy),
+            (AppLanguage.tr(ar: "المهام والعقود", en: "Contracts"), "flag.checkered", UIColor.systemOrange, .jobs),
+            (AppLanguage.tr(ar: "اللاسلكي MHz", en: "Radio"), "antenna.radiowaves.left.and.right", UIColor.systemIndigo, .radio),
+            (AppLanguage.tr(ar: "الهوية والجواز", en: "ID Card"), "person.text.rectangle.fill", UIColor.systemPink, .idCard),
+            (AppLanguage.tr(ar: "911 والواقعية", en: "911 / Weather"), "star.circle.fill", UIColor.systemRed, .emergency),
         ]
 
         for rowIdx in stride(from: 0, to: apps.count, by: 2) {
             let row = UIStackView()
             row.axis = .horizontal
-            row.spacing = 10
+            row.spacing = 8
             row.distribution = .fillEqually
             for col in 0..<2 where rowIdx + col < apps.count {
                 let app = apps[rowIdx + col]
@@ -487,23 +562,22 @@ final class FiveMPhoneViewController: UIViewController {
     }
 
     private func buildGarageScreen() {
-        // Category chips
         let cats = FiveMVehicle.Category.allCases
         for chunk in [Array(cats.prefix(3)), Array(cats.dropFirst(3))] {
             let row = UIStackView()
             row.axis = .horizontal
-            row.spacing = 6
+            row.spacing = 5
             row.distribution = .fillEqually
             for c in chunk {
                 var cfg = UIButton.Configuration.filled()
                 cfg.title = c.title
                 cfg.cornerStyle = .medium
                 let active = (c == selectedGarageCategory)
-                cfg.baseBackgroundColor = active ? .white : UIColor(white: 1, alpha: 0.10)
+                cfg.baseBackgroundColor = active ? .white : UIColor(white: 1, alpha: 0.11)
                 cfg.baseForegroundColor = active ? .black : .white
-                cfg.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 4, bottom: 6, trailing: 4)
+                cfg.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 3, bottom: 5, trailing: 3)
                 cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
-                    var a = a; a.font = Theme.body(10.5, .bold); return a
+                    var a = a; a.font = Theme.body(10, .bold); return a
                 }
                 let b = UIButton(configuration: cfg, primaryAction: UIAction { [weak self] _ in
                     self?.selectedGarageCategory = c
@@ -520,15 +594,23 @@ final class FiveMPhoneViewController: UIViewController {
         for car in FiveMVehicle.catalog where car.category == selectedGarageCategory {
             let isOwned = owned.contains(car.model) || car.price == 0
             let subtitle = isOwned
-                ? AppLanguage.tr(ar: "مملوكة في الكراج · اضغط للاستدعاء فوراً", en: "In Garage · Tap to Deliver Now")
-                : AppLanguage.tr(ar: "السعر $\(InGameModeOverlayView.fmt(car.price)) · أو مجاناً VIP", en: "$\(InGameModeOverlayView.fmt(car.price)) · Tap to Claim & Spawn")
+                ? AppLanguage.tr(ar: "مملوكة في الكراج · اضغط للاستدعاء أمامك", en: "Owned in Garage · Tap to Deliver")
+                : AppLanguage.tr(ar: "السعر $\(InGameModeOverlayView.fmt(car.price)) · شراء من رصيد البنك", en: "Price $\(InGameModeOverlayView.fmt(car.price)) · Buy from Maze Bank")
             addPhoneButton(title: car.name, subtitle: subtitle, color: isOwned ? Theme.vipEmerald : Theme.hudBlue, filled: false) { [weak self] in
+                guard let self else { return }
                 var list = GameSettings.shared.rpOwnedCars
-                if !list.contains(car.model) {
+                if !list.contains(car.model) && car.price > 0 {
+                    guard GameSettings.shared.rpBankBalance >= car.price else {
+                        self.showToast(AppLanguage.tr(ar: "رصيد البنك غير كافٍ! أنجز مهام RP لجمع المال", en: "Not enough bank funds! Complete RP jobs first"))
+                        return
+                    }
+                    GameSettings.shared.rpBankBalance -= car.price
                     list.append(car.model)
                     GameSettings.shared.rpOwnedCars = list
+                    let total = Int32(min(GameSettings.shared.rpBankBalance + GameSettings.shared.rpCashBalance, Int(Int32.max)))
+                    self.onSyncCash?(total)
                 }
-                self?.dismiss(animated: true) { self?.onSpawnVehicle?(car) }
+                self.dismiss(animated: true) { self.onSpawnVehicle?(car) }
             }
         }
     }
@@ -537,31 +619,53 @@ final class FiveMPhoneViewController: UIViewController {
         let s = GameSettings.shared
         addPhoneButton(
             title: AppLanguage.tr(ar: "رصيد البنك: $\(InGameModeOverlayView.fmt(s.rpBankBalance))", en: "Bank: $\(InGameModeOverlayView.fmt(s.rpBankBalance))"),
-            subtitle: AppLanguage.tr(ar: "الكاش معك: $\(InGameModeOverlayView.fmt(s.rpCashBalance)) · اضغط لمزامنة الكاش داخل اللعبة", en: "Cash: $\(InGameModeOverlayView.fmt(s.rpCashBalance)) · Tap to Sync In-Game"),
+            subtitle: AppLanguage.tr(ar: "الكاش: $\(InGameModeOverlayView.fmt(s.rpCashBalance)) · اضغط لمزامنة الفلوس داخل اللعبة", en: "Cash: $\(InGameModeOverlayView.fmt(s.rpCashBalance)) · Tap to Sync In-Game"),
             color: Theme.vipEmerald,
             filled: true
         ) { [weak self] in
             let total = Int32(min(s.rpBankBalance + s.rpCashBalance, Int(Int32.max)))
             self?.onSyncCash?(total)
-            self?.showToast(AppLanguage.tr(ar: "تمت مزامنة الفلوس داخل اللعبة ✓", en: "Cash synced in-game ✓"))
+            self?.showToast(AppLanguage.tr(ar: "تمت مزامنة الفلوس ✓", en: "Cash synced ✓"))
         }
 
-        addPhoneButton(title: AppLanguage.tr(ar: "استلام راتب الوظيفة (+$50,000)", en: "Collect RP Salary (+$50,000)"),
-                       subtitle: AppLanguage.tr(ar: "إيداع فوري في بنك ميز", en: "Instant Maze Bank deposit"),
+        addPhoneButton(title: AppLanguage.tr(ar: "استلام راتب الوظيفة (+$15,000)", en: "Collect RP Salary (+$15,000)"),
+                       subtitle: AppLanguage.tr(ar: "إيداع راتب الوظيفة الرسمي في بنك ميز", en: "Official RP paycheck deposit"),
                        color: Theme.hudBlue, filled: false) { [weak self] in
-            GameSettings.shared.rpBankBalance += 50_000
+            GameSettings.shared.rpBankBalance += 15_000
             self?.onSyncCash?(Int32(min(GameSettings.shared.rpBankBalance + GameSettings.shared.rpCashBalance, Int(Int32.max))))
-            self?.showToast("+$50,000 ✓")
+            self?.showToast("+$15,000 ✓")
             self?.navigate(to: .bank)
         }
+    }
 
-        addPhoneButton(title: AppLanguage.tr(ar: "منحة VIP مجانية (+$5,000,000)", en: "Free VIP Grant (+$5,000,000)"),
-                       subtitle: AppLanguage.tr(ar: "لشراء كل سيارات المعرض مجاناً", en: "Buy any dealership vehicle"),
-                       color: Theme.rpPurple, filled: false) { [weak self] in
-            GameSettings.shared.rpBankBalance += 5_000_000
-            self?.onSyncCash?(Int32(min(GameSettings.shared.rpBankBalance + GameSettings.shared.rpCashBalance, Int(Int32.max))))
-            self?.showToast("+$5,000,000 VIP ✓")
-            self?.navigate(to: .bank)
+    private func buildBirdyScreen() {
+        addPhoneButton(
+            title: AppLanguage.tr(ar: "+ نشر تغريدة في المدينة (Birdy RP)", en: "+ Post City Tweet"),
+            subtitle: AppLanguage.tr(ar: "أرسل إعلاناً أو نداء عصابة لكل لوس سانتوس", en: "Broadcast a message to Los Santos RP"),
+            color: .systemCyan,
+            filled: true
+        ) { [weak self] in
+            let alert = UIAlertController(
+                title: AppLanguage.tr(ar: "تغريدة جديدة · Birdy RP", en: "New Birdy RP Post"),
+                message: nil,
+                preferredStyle: .alert
+            )
+            alert.addTextField { $0.placeholder = AppLanguage.tr(ar: "اكتب رسالتك هنا...", en: "Type your RP message...") }
+            alert.addAction(UIAlertAction(title: AppLanguage.tr(ar: "إلغاء", en: "Cancel"), style: .cancel))
+            alert.addAction(UIAlertAction(title: AppLanguage.tr(ar: "نشر", en: "Post"), style: .default) { _ in
+                let text = (alert.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { return }
+                let s = GameSettings.shared
+                let gang = FiveMGang.byID(s.rpGangID)
+                Self.cityTweets.insert((s.rpCharacterName, "@\(gang.tag)_RP", text), at: 0)
+                self?.showToast(AppLanguage.tr(ar: "تم النشر في أخبار المدينة ✓", en: "Posted to City Feed ✓"))
+                self?.navigate(to: .birdy)
+            })
+            self?.present(alert, animated: true)
+        }
+
+        for tweet in Self.cityTweets {
+            addPhoneButton(title: "\(tweet.author)  \(tweet.handle)", subtitle: tweet.body, color: .systemCyan, filled: false) {}
         }
     }
 
@@ -592,43 +696,141 @@ final class FiveMPhoneViewController: UIViewController {
                 self?.dismiss(animated: true)
             }
         }
+
+        // Real Los Santos RP Map GPS Landmarks (navigate to LSPD, Dealership, Bank, Gangs, Hospital, LSIA, Docks)
+        var nameBuf = [CChar](repeating: 0, count: 64), pos: (Float, Float, Float) = (0, 0, 0), replay: Int32 = -1
+        let hasPos = withUnsafeMutablePointer(to: &pos) {
+            $0.withMemoryRebound(to: Float.self, capacity: 3) { PGStoryContext(&nameBuf, nameBuf.count, $0, &replay) }
+        }
+        for zone in RPMapZone.all {
+            let distText: String
+            if hasPos {
+                let d = Int(hypot(Double(pos.0 - zone.x), Double(pos.1 - zone.y)))
+                distText = AppLanguage.tr(ar: " · المسافة: \(d)m", en: " · \(d)m away")
+            } else {
+                distText = ""
+            }
+            addPhoneButton(
+                title: "📍 \(zone.title)\(distText)",
+                subtitle: zone.detail,
+                color: zone.color,
+                filled: false
+            ) { [weak self] in
+                let navJob = FiveMJob(id: "gps_\(zone.titleEn)", titleAr: "وجهة GPS: \(zone.titleAr)", titleEn: "GPS: \(zone.titleEn)",
+                                      descAr: zone.detailAr, descEn: zone.detailEn, reward: 5_000,
+                                      targetX: zone.x, targetY: zone.y, symbol: zone.symbol)
+                self?.activeJob = navJob
+                self?.onStartJob?(navJob)
+                self?.dismiss(animated: true)
+            }
+        }
+    }
+
+    private func buildRadioScreen() {
+        let s = GameSettings.shared
+        let voices = [
+            AppLanguage.tr(ar: "همس (2m)", en: "Whisper (2m)"),
+            AppLanguage.tr(ar: "عادي (8m)", en: "Normal (8m)"),
+            AppLanguage.tr(ar: "صراخ (20m)", en: "Shout (20m)"),
+        ]
+        addPhoneButton(
+            title: AppLanguage.tr(ar: "مدى الصوت: \(voices[s.rpVoiceMode])", en: "Voice Range: \(voices[s.rpVoiceMode])"),
+            subtitle: AppLanguage.tr(ar: "اضغط للتبديل بين همس / عادي / صراخ", en: "Tap to cycle Whisper / Normal / Shout"),
+            color: .systemIndigo,
+            filled: true
+        ) { [weak self] in
+            GameSettings.shared.rpVoiceMode = (GameSettings.shared.rpVoiceMode + 1) % 3
+            self?.onGangChanged?(FiveMGang.byID(GameSettings.shared.rpGangID))
+            self?.showToast(AppLanguage.tr(ar: "تم تغيير مدى الصوت ✓", en: "Voice range updated ✓"))
+            self?.navigate(to: .radio)
+        }
+
+        let channels: [(String, String)] = [
+            ("91.1 MHz", AppLanguage.tr(ar: "موجة شرطة لوس سانتوس LSPD", en: "LSPD Police Dispatch")),
+            ("104.5 MHz", AppLanguage.tr(ar: "موجة عصابة فاميليز GSF", en: "Grove Street Families")),
+            ("208.0 MHz", AppLanguage.tr(ar: "موجة عصابة بالاس Ballas", en: "East Side Ballas")),
+            ("404.0 MHz", AppLanguage.tr(ar: "موجة المافيا السرية", en: "Cartel Mafia Encrypted")),
+            ("77.7 MHz", AppLanguage.tr(ar: "الموجة العامة للمدينة", en: "Los Santos Public Channel")),
+        ]
+        for ch in channels {
+            let active = s.rpRadioMHz == ch.0
+            addPhoneButton(title: "📻 \(ch.0)" + (active ? " ✓" : ""), subtitle: ch.1, color: active ? Theme.vipEmerald : .systemIndigo, filled: false) { [weak self] in
+                GameSettings.shared.rpRadioMHz = ch.0
+                self?.onGangChanged?(FiveMGang.byID(GameSettings.shared.rpGangID))
+                self?.showToast(AppLanguage.tr(ar: "تم الاتصال بموجة \(ch.0) ✓", en: "Connected to \(ch.0) ✓"))
+                self?.navigate(to: .radio)
+            }
+        }
+    }
+
+    private func buildIDCardScreen() {
+        let s = GameSettings.shared
+        let gang = FiveMGang.byID(s.rpGangID)
+        addPhoneButton(
+            title: "🪪 \(s.rpCharacterName)",
+            subtitle: AppLanguage.tr(ar: "رقم الهوية: \(s.rpCitizenID)\nالفصيل: \(gang.name) [\(gang.tag)]\nرخصة القيادة: سارية ✓ · رخصة السلاح: VIP ✓",
+                                     en: "Citizen ID: \(s.rpCitizenID)\nFaction: \(gang.name) [\(gang.tag)]\nDriver License: Valid ✓ · Weapon Permit: VIP ✓"),
+            color: gang.color,
+            filled: false
+        ) {}
+
+        addPhoneButton(
+            title: AppLanguage.tr(ar: "تعديل اسم الشخصية بالهوية", en: "Edit RP Character Name"),
+            subtitle: AppLanguage.tr(ar: "غيّر اسمك داخل سرفر الحياة الواقعية فوراً", en: "Change your FiveM RP identity name"),
+            color: .systemPink,
+            filled: true
+        ) { [weak self] in
+            let alert = UIAlertController(
+                title: AppLanguage.tr(ar: "اسم شخصية الحياة الواقعية", en: "RP Character Name"),
+                message: nil,
+                preferredStyle: .alert
+            )
+            alert.addTextField { $0.text = GameSettings.shared.rpCharacterName }
+            alert.addAction(UIAlertAction(title: AppLanguage.tr(ar: "إلغاء", en: "Cancel"), style: .cancel))
+            alert.addAction(UIAlertAction(title: AppLanguage.tr(ar: "حفظ", en: "Save"), style: .default) { _ in
+                let name = (alert.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !name.isEmpty {
+                    GameSettings.shared.rpCharacterName = name
+                    self?.onGangChanged?(FiveMGang.byID(GameSettings.shared.rpGangID))
+                    self?.showToast(AppLanguage.tr(ar: "تم تحديث الهوية ✓", en: "ID Updated ✓"))
+                    self?.navigate(to: .idCard)
+                }
+            })
+            self?.present(alert, animated: true)
+        }
     }
 
     private func buildEmergencyScreen() {
-        addPhoneButton(title: AppLanguage.tr(ar: "ميكانيكي الطوارئ (تصليح وتنظيف)", en: "Emergency Mechanic (Repair)"),
-                       subtitle: AppLanguage.tr(ar: "يصلح سيارتك الحالية فوراً", en: "Fixes and washes your vehicle"),
+        addPhoneButton(title: AppLanguage.tr(ar: "طلب ميكانيكي 911 (تصليح السيارة)", en: "Call 911 Mechanic (Repair)"),
+                       subtitle: AppLanguage.tr(ar: "خدمة تصليح وتنظيف رسمية لسيارتك ($1,500)", en: "Official RP roadside mechanic ($1,500)"),
                        color: Theme.hudBlue, filled: true) { [weak self] in
+            if GameSettings.shared.rpBankBalance >= 1_500 {
+                GameSettings.shared.rpBankBalance -= 1_500
+            }
             self?.dismiss(animated: true) {
                 self?.onNativeCheat?(NativeCheatAction(title: "Repair vehicle", command: PGCheatRepairVehicle))
             }
         }
-        addPhoneButton(title: AppLanguage.tr(ar: "إزالة نجوم الشرطة (911 Clear)", en: "Clear Wanted Stars"),
-                       subtitle: AppLanguage.tr(ar: "تصفير المطاردة فوراً", en: "Clears active police pursuit"),
-                       color: .systemRed, filled: false) { [weak self] in
-            _ = PGSetPersistentCheatEnabled(PGCheatNeverWanted, true)
-            self?.showToast(AppLanguage.tr(ar: "تم إلغاء المطاردة ✓", en: "Wanted cleared ✓"))
-        }
-        addPhoneButton(title: AppLanguage.tr(ar: "إسعاف فوري EMS (دم ودرع 100%)", en: "EMS Full Health & Armor"),
-                       subtitle: AppLanguage.tr(ar: "علاج كامل للشخصية", en: "Restores health and armor"),
+        addPhoneButton(title: AppLanguage.tr(ar: "طلب إسعاف EMS (علاج فوري)", en: "Call EMS Ambulance"),
+                       subtitle: AppLanguage.tr(ar: "إسعاف طبي رسمي في موقعك ($2,000)", en: "Official EMS medical treatment ($2,000)"),
                        color: Theme.vipEmerald, filled: false) { [weak self] in
+            if GameSettings.shared.rpBankBalance >= 2_000 {
+                GameSettings.shared.rpBankBalance -= 2_000
+            }
             if let heal = StoryCheats.all.first(where: { $0.title == "Health and armor" }) {
                 self?.dismiss(animated: true) { self?.onStoryCheat?(heal) }
             }
         }
-    }
-
-    private func buildRealismScreen() {
         let scenes: [(String, Int32, Int32)] = [
-            (AppLanguage.tr(ar: "غروب ذهبي سينمائي (18:00)", en: "Golden Sunset (18:00)"), 18, 1),
-            (AppLanguage.tr(ar: "ليل ممطر واقعي (22:00)", en: "Realistic Rain Night (22:00)"), 22, 4),
+            (AppLanguage.tr(ar: "أجواء غروب ذهبي واقعي (18:00)", en: "Golden Sunset Realism (18:00)"), 18, 1),
+            (AppLanguage.tr(ar: "ليل ممطر واقعي انعكاسات (22:00)", en: "Rainy Night Realism (22:00)"), 22, 4),
             (AppLanguage.tr(ar: "نهار صافي فائق (12:00)", en: "Crisp Daylight (12:00)"), 12, 0),
-            (AppLanguage.tr(ar: "عاصفة رعدية (23:00)", en: "Thunderstorm (23:00)"), 23, 5),
         ]
-        for s in scenes {
-            addPhoneButton(title: s.0, subtitle: AppLanguage.tr(ar: "تطبيق فوري داخل المدينة", en: "Apply live in Los Santos"), color: .systemTeal, filled: false) { [weak self] in
+        for sc in scenes {
+            addPhoneButton(title: sc.0, subtitle: AppLanguage.tr(ar: "تغيير فوري لأجواء المدينة", en: "Apply live city atmosphere"), color: .systemTeal, filled: false) { [weak self] in
                 self?.dismiss(animated: true) {
-                    self?.onNativeCheat?(NativeCheatAction(title: s.0, command: PGCheatSetWeather, value: s.2))
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { _ = PGQueueCheat(PGCheatSetTime, s.1) }
+                    self?.onNativeCheat?(NativeCheatAction(title: sc.0, command: PGCheatSetWeather, value: sc.2))
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { _ = PGQueueCheat(PGCheatSetTime, sc.1) }
                 }
             }
         }
@@ -636,18 +838,19 @@ final class FiveMPhoneViewController: UIViewController {
 
     private func makeAppTile(title: String, symbol: String, color: UIColor, action: @escaping () -> Void) -> UIControl {
         let tile = UIControl()
-        tile.backgroundColor = UIColor(white: 1, alpha: 0.08)
-        tile.layer.cornerRadius = 16
+        tile.backgroundColor = UIColor(white: 1, alpha: 0.085)
+        tile.layer.cornerRadius = 14
         tile.layer.borderWidth = 1
-        tile.layer.borderColor = UIColor(white: 1, alpha: 0.10).cgColor
+        tile.layer.borderColor = UIColor(white: 1, alpha: 0.12).cgColor
 
         let badge = UIView()
         badge.backgroundColor = color
-        badge.layer.cornerRadius = 13
+        badge.layer.cornerRadius = 11
         badge.isUserInteractionEnabled = false
         badge.translatesAutoresizingMaskIntoConstraints = false
 
-        let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .bold)))
+        let iconSize: CGFloat = Theme.isCompactPhone ? 15 : 17
+        let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: iconSize, weight: .bold)))
         icon.tintColor = .white
         icon.contentMode = .scaleAspectFit
         icon.translatesAutoresizingMaskIntoConstraints = false
@@ -655,25 +858,27 @@ final class FiveMPhoneViewController: UIViewController {
 
         let lbl = UILabel()
         lbl.text = title
-        lbl.font = Theme.body(11.5, .bold)
+        lbl.font = Theme.body(11, .bold)
         lbl.textColor = .white
         lbl.textAlignment = .center
         lbl.adjustsFontSizeToFitWidth = true
-        lbl.minimumScaleFactor = 0.75
+        lbl.minimumScaleFactor = 0.72
         lbl.isUserInteractionEnabled = false
         lbl.translatesAutoresizingMaskIntoConstraints = false
 
         tile.addSubview(badge)
         tile.addSubview(lbl)
+        let tileH: CGFloat = Theme.isCompactPhone ? 64 : 74
+        let badgeSide: CGFloat = Theme.isCompactPhone ? 32 : 36
         NSLayoutConstraint.activate([
-            tile.heightAnchor.constraint(equalToConstant: 78),
-            badge.topAnchor.constraint(equalTo: tile.topAnchor, constant: 10),
+            tile.heightAnchor.constraint(equalToConstant: tileH),
+            badge.topAnchor.constraint(equalTo: tile.topAnchor, constant: Theme.isCompactPhone ? 7 : 9),
             badge.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
-            badge.widthAnchor.constraint(equalToConstant: 38),
-            badge.heightAnchor.constraint(equalToConstant: 38),
+            badge.widthAnchor.constraint(equalToConstant: badgeSide),
+            badge.heightAnchor.constraint(equalToConstant: badgeSide),
             icon.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
             icon.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
-            lbl.topAnchor.constraint(equalTo: badge.bottomAnchor, constant: 6),
+            lbl.topAnchor.constraint(equalTo: badge.bottomAnchor, constant: 5),
             lbl.leadingAnchor.constraint(equalTo: tile.leadingAnchor, constant: 4),
             lbl.trailingAnchor.constraint(equalTo: tile.trailingAnchor, constant: -4),
         ])
@@ -686,11 +891,11 @@ final class FiveMPhoneViewController: UIViewController {
         card.backgroundColor = filled ? color : UIColor(white: 1, alpha: 0.08)
         card.layer.cornerRadius = 13
         card.layer.borderWidth = 1
-        card.layer.borderColor = (filled ? color : color.withAlphaComponent(0.35)).cgColor
+        card.layer.borderColor = (filled ? color : color.withAlphaComponent(0.38)).cgColor
 
         let tLbl = UILabel()
         tLbl.text = title
-        tLbl.font = Theme.body(13, .bold)
+        tLbl.font = Theme.body(12.5, .bold)
         tLbl.textColor = filled ? .black : .white
         tLbl.textAlignment = AppLanguage.isArabic ? .right : .left
         tLbl.numberOfLines = 2
@@ -698,9 +903,9 @@ final class FiveMPhoneViewController: UIViewController {
         let sLbl = UILabel()
         sLbl.text = subtitle
         sLbl.font = Theme.body(10.5, .regular)
-        sLbl.textColor = filled ? UIColor.black.withAlphaComponent(0.72) : Theme.secondaryText
+        sLbl.textColor = filled ? UIColor.black.withAlphaComponent(0.75) : Theme.secondaryText
         sLbl.textAlignment = AppLanguage.isArabic ? .right : .left
-        sLbl.numberOfLines = 2
+        sLbl.numberOfLines = 4
 
         let st = UIStackView(arrangedSubviews: [tLbl, sLbl])
         st.axis = .vertical
@@ -709,10 +914,10 @@ final class FiveMPhoneViewController: UIViewController {
         st.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(st)
         NSLayoutConstraint.activate([
-            st.topAnchor.constraint(equalTo: card.topAnchor, constant: 9),
-            st.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -9),
-            st.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 11),
-            st.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -11),
+            st.topAnchor.constraint(equalTo: card.topAnchor, constant: 8),
+            st.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -8),
+            st.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 10),
+            st.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -10),
         ])
         card.addAction(UIAction { _ in action() }, for: .touchUpInside)
         contentStack.addArrangedSubview(card)
@@ -734,7 +939,7 @@ final class FiveMPhoneViewController: UIViewController {
     }
 }
 
-// MARK: - In-Game GTA Online Missions & Heists Hub
+// MARK: - In-Game GTA Online Missions & Heists Hub (Keeps Original GTA V Phone Untouched)
 
 final class OnlineMissionsViewController: UIViewController {
     var onSelectMission: ((OnlineMission) -> Void)?
@@ -770,7 +975,7 @@ final class OnlineMissionsViewController: UIViewController {
 
         let header = UILabel()
         header.text = AppLanguage.tr(ar: "مهام وهيستات GTA Online", en: "GTA Online Missions & Heists")
-        header.font = Theme.display(18, .heavy)
+        header.font = Theme.display(17, .heavy)
         header.textColor = .white
         header.translatesAutoresizingMaskIntoConstraints = false
         panel.contentView.addSubview(header)
@@ -805,13 +1010,13 @@ final class OnlineMissionsViewController: UIViewController {
 
             let title = UILabel()
             title.text = "\(mission.title)  ·  +$\(InGameModeOverlayView.fmt(mission.reward))"
-            title.font = Theme.body(14, .bold)
+            title.font = Theme.body(13.5, .bold)
             title.textColor = active ? Theme.vipEmerald : .white
             title.textAlignment = AppLanguage.isArabic ? .right : .left
 
             let desc = UILabel()
             desc.text = "\(mission.briefing)\n\(AppLanguage.tr(ar: "المركبة:", en: "Vehicle:")) \(mission.vehicleName)"
-            desc.font = Theme.body(11.5, .regular)
+            desc.font = Theme.body(11, .regular)
             desc.textColor = Theme.secondaryText
             desc.textAlignment = AppLanguage.isArabic ? .right : .left
             desc.numberOfLines = 3
@@ -854,8 +1059,8 @@ final class OnlineMissionsViewController: UIViewController {
 
             panel.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             panel.centerYAnchor.constraint(equalTo: safe.centerYAnchor),
-            panel.widthAnchor.constraint(equalTo: safe.widthAnchor, multiplier: Theme.isPad ? 0.65 : 0.84),
-            panel.heightAnchor.constraint(equalTo: safe.heightAnchor, multiplier: 0.82),
+            panel.widthAnchor.constraint(equalTo: safe.widthAnchor, multiplier: Theme.isPad ? 0.65 : (Theme.isCompactPhone ? 0.90 : 0.84)),
+            panel.heightAnchor.constraint(equalTo: safe.heightAnchor, multiplier: Theme.isCompactPhone ? 0.88 : 0.82),
 
             header.topAnchor.constraint(equalTo: panel.contentView.topAnchor, constant: 14),
             header.leadingAnchor.constraint(equalTo: panel.contentView.leadingAnchor, constant: 16),

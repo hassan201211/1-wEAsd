@@ -74,17 +74,23 @@ struct AppLanguage: Equatable {
     }
 
     /// Localize by a single stable English key, falling back to English.
+    /// Automatically rebrands any legacy "GTA V Port" text to Theme.appName ("FIVE RP").
     static func choose(_ text: String) -> String {
         #if targetEnvironment(macCatalyst)
         let key = MacText.replacements[text] ?? text
         #else
         let key = text
         #endif
-        guard current != .english else { return key }
-        let localized = bundle(for: current.catalogIdentifier)?
-            .localizedString(forKey: key, value: nil, table: "Localizable")
-        if let localized, localized != key { return localized }
-        return key
+        let resolved: String
+        if current == .english {
+            resolved = key
+        } else if let localized = bundle(for: current.catalogIdentifier)?.localizedString(forKey: key, value: nil, table: "Localizable"),
+                  localized != key {
+            resolved = localized
+        } else {
+            resolved = key
+        }
+        return resolved.replacingOccurrences(of: "GTA V Port", with: Theme.appName)
     }
 
     /// Replace numbered arguments in catalog values without locale-sensitive
