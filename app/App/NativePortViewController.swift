@@ -521,6 +521,10 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
         }
         home.onOpenServerBrowser = { [weak self] experience in
             guard let self, !self.engineStarted, self.presentedViewController == nil else { return }
+            if !GameFolder.isChosen && !Self.isServerAddress(GameSettings.shared.assetServer) {
+                self.showGameFiles()
+                return
+            }
             if experience == .online {
                 let picker = OnlineSessionViewController()
                 picker.onLaunchOnline = { [weak self] sessionMode, target in

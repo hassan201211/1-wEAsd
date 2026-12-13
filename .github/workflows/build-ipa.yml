@@ -260,7 +260,8 @@ jobs:
           Path("Generated/game.h").write_text("\n".join(h_lines) + "\n")
           Path("Generated/game.c").write_text("\n".join(c_lines) + "\n")
           Path("Generated/Imports.c").write_text('#include "HostInternal.h"\n')
-          Path("Resources/manifest.json").write_text("{}\n")
+          if not Path("Resources/manifest.json").exists() or Path("Resources/manifest.json").stat().st_size < 16:
+              Path("Resources/manifest.json").write_text("{}\n")
           Path("GeneratedResources/shader-reflection.jsonl").write_text("")
           Path("GeneratedResources/shaders-iphoneos.metallib").write_bytes(b"")
           EOF

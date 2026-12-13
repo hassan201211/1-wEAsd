@@ -78,13 +78,16 @@ final class DownloadBrowserViewController: UIViewController, WKNavigationDelegat
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
-        hint.text = AppLanguage.choose("Tap the page's download button. The app takes the download over by itself and unpacks it.")
-        hint.font = Theme.body(13, .medium)
-        hint.textColor = Theme.text
+        hint.text = AppLanguage.tr(
+            ar: "📥 انقر على زر التحميل (Download) داخل الصفحة — سيقوم النظام بالتقاط الرابط والبدء بالتنزيل وفك الضغط فوراً",
+            en: "📥 Tap the Download button on the page — the app intercepts it and unpacks automatically"
+        )
+        hint.font = Theme.body(13, .bold)
+        hint.textColor = Theme.goldAccent
         hint.numberOfLines = 2
         hint.textAlignment = .center
-        hint.backgroundColor = Theme.accentDeep.withAlphaComponent(0.9)
-        progress.progressTintColor = Theme.accent
+        hint.backgroundColor = UIColor(red: 0.08, green: 0.09, blue: 0.13, alpha: 0.96)
+        progress.progressTintColor = Theme.goldAccent
         for item in [webView!, hint, progress] as [UIView] { item.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(item) }
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([

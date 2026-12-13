@@ -69,13 +69,12 @@ final class GameFilesViewController: UIViewController, UIDocumentPickerDelegate,
         wide.isActive = true
 
         stack.addArrangedSubview(statusSection())
+        stack.addArrangedSubview(cloudDownloadSection())
+        stack.addArrangedSubview(archiveCardSection())
         #if targetEnvironment(macCatalyst)
         stack.addArrangedSubview(findSection())
-        stack.addArrangedSubview(linkSection())
-        stack.addArrangedSubview(archiveSection())
         #else
         stack.addArrangedSubview(folderSection())
-        stack.addArrangedSubview(linkSection())
         #endif
         stack.addArrangedSubview(progressSection())
         NotificationCenter.default.addObserver(self, selector: #selector(installChanged), name: .gameInstallChanged, object: nil)
@@ -182,28 +181,124 @@ final class GameFilesViewController: UIViewController, UIDocumentPickerDelegate,
     }
     #endif
 
-    #if !targetEnvironment(macCatalyst)
-    /// iPhone (GTA-248): the one way in that works on every install, besides a link. The game folder, or its
-    /// .zip/.rar (all parts), goes into Files › On My iPhone › GTA V Port; coming back, the app looks there by itself.
-    private func folderSection() -> UIView {
+    /// Cloud Download Card (matches the 20GB Cloud Installer + Gofile/MediaFire browser UI).
+    private func cloudDownloadSection() -> UIView {
+        let sizeText = Self.gameBytes > 0 ? GameFiles.Report.size(Self.gameBytes) : "20.09 GB"
+        let desc = note(AppLanguage.tr(
+            ar: "حجم اللعبة: \(sizeText) · سيرفر سحابي مباشر عالي السرعة.\nيتم تنزيل اللعبة وفك ضغطها تلقائياً داخل التطبيق بدون الحاجة لتطبيق فك ضغط منفصل، مع دعم الإيقاف والاستئناف في أي وقت.",
+            en: "Game size: \(sizeText) · High-speed direct cloud server.\nDownloads and unpacks straight into the app automatically with pause & resume support."
+        ))
+
+        let directBtn = Theme.primaryButton(AppLanguage.tr(ar: "تنزيل ملفات اللعبة تلقائياً", en: "Download Game Files Now"), symbol: "arrow.down.circle.fill")
+        directBtn.addAction(UIAction { [weak self] _ in self?.startCloudDirectDownload() }, for: .touchUpInside)
+
+        let browserBtn = Theme.glassButton(AppLanguage.tr(ar: "فتح صفحة التحميل بالمتصفح (Gofile / Mediafire)", en: "Open Download Page in Browser (Gofile / MediaFire)"), symbol: "globe")
+        browserBtn.addAction(UIAction { [weak self] _ in self?.openCloudDownloadBrowser() }, for: .touchUpInside)
+
+        linkField.placeholder = AppLanguage.tr(ar: "الصق رابط Gofile أو MediaFire أو رابط .zip مباشر…", en: "Paste Gofile, MediaFire, or direct .zip link…")
+        linkField.text = !GameSettings.shared.assetServer.isEmpty ? GameSettings.shared.assetServer : Theme.gameCloudDownloadURL
+        linkField.keyboardType = .URL
+        linkField.autocapitalizationType = .none
+        linkField.autocorrectionType = .no
+        linkField.returnKeyType = .go
+        linkField.clearButtonMode = .whileEditing
+        linkField.delegate = self
+        linkField.textColor = Theme.text
+        linkField.font = Theme.body(14.5)
+        linkField.backgroundColor = UIColor(white: 1, alpha: 0.08)
+        linkField.layer.cornerRadius = 12
+        linkField.layer.cornerCurve = .continuous
+        linkField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 1))
+        linkField.leftViewMode = .always
+        linkField.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        linkField.accessibilityLabel = AppLanguage.choose("Link to your game files")
+
+        linkButton.addAction(UIAction { [weak self] _ in self?.useLink() }, for: .touchUpInside)
+        linkButton.configuration?.title = AppLanguage.tr(ar: "تثبيت من الرابط أعلاه", en: "Install from Link")
+
+        return card(AppLanguage.tr(ar: "تنزيل ملفات اللعبة (20GB)", en: "Download Game Files (20GB)"), [
+            desc, directBtn, browserBtn, linkField, linkButton
+        ])
+    }
+
+    private func archiveCardSection() -> UIView {
         archivesStack.axis = .vertical
         archivesStack.spacing = 8
-        let guide = Theme.primaryButton(AppLanguage.choose("Show me how"), symbol: "play.circle.fill")
+        let pick = Theme.glassButton(AppLanguage.tr(ar: "اختيار ملف مضغوط...", en: "Choose archive (.zip / .rar)…"), symbol: "doc.zipper")
+        pick.addAction(UIAction { [weak self] _ in self?.pickArchive() }, for: .touchUpInside)
+        let row = UIStackView(arrangedSubviews: [pick, UIView()])
+        return card(AppLanguage.tr(ar: "من ملف مضغوط في تطبيق الملفات", en: "From an archive in Files"), [
+            note(AppLanguage.tr(
+                ar: "هل لديك ملف .zip أو .rar للعبة (أو جميع أجزاء ملف متعدد الأجزاء) في تطبيق الملفات؟ يقوم التطبيق بفك ضغطه مباشرة في مجلده الخاص والتحقق من كل ملف — لا حاجة لتطبيق فك ضغط منفصل.",
+                en: "Got a .zip or .rar of the game in Files? The app unpacks it directly into its folder and verifies every file."
+            )),
+            archivesStack, row
+        ])
+    }
+
+    private func startCloudDirectDownload() {
+        let typed = (linkField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let target = !typed.isEmpty ? typed : Theme.gameCloudDownloadURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !target.isEmpty else {
+            linkField.becomeFirstResponder()
+            setStatus(nil, title: AppLanguage.tr(ar: "أدخل رابط تنزيل اللعبة أولاً", en: "Paste the game download link first"),
+                      detail: AppLanguage.tr(ar: "الصق رابط ملف GTAV.zip أو رابط صفحة Gofile / MediaFire في الخانة ثم اضغط تنزيل.", en: "Paste a direct .zip link or Gofile / MediaFire page URL above."))
+            return
+        }
+        linkField.text = target
+        // Gofile / MediaFire / Pixeldrain portal pages open immediately in the in-app Download Browser so tapping Download auto-intercepts & unpacks!
+        let lower = target.lowercased()
+        if lower.contains("gofile.io") || lower.contains("mediafire.com") || lower.contains("pixeldrain.com") || lower.contains("drive.google.com") {
+            let full = target.contains("://") ? target : "https://" + target
+            if let url = URL(string: full) {
+                openBrowser(url)
+                return
+            }
+        }
+        useLink()
+    }
+
+    private func openCloudDownloadBrowser() {
+        let typed = (linkField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = !typed.isEmpty ? typed : Theme.gameCloudDownloadURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let urlString = raw.isEmpty ? "https://gofile.io" : (raw.contains("://") ? raw : "https://" + raw)
+        if let url = URL(string: urlString) {
+            openBrowser(url)
+        }
+    }
+
+    #if !targetEnvironment(macCatalyst)
+    /// Local iPhone folder section: visual step-by-step guide + Pick Folder + Re-Scan + Open in Files.
+    private func folderSection() -> UIView {
+        let guide = Theme.primaryButton(AppLanguage.tr(ar: "شرح طريقة إضافة الملفات بالصور", en: "Show Me How (Visual Guide)"), symbol: "play.circle.fill")
         guide.addAction(UIAction { [weak self] _ in self?.showGuide(startAt: 0) }, for: .touchUpInside)
-        let files = Theme.glassButton(AppLanguage.choose("Open the GTA V Port folder"), symbol: "arrow.up.forward.app")
-        files.addAction(UIAction { [weak self] _ in self?.openAppFolderInFiles() }, for: .touchUpInside)
-        let find = Theme.glassButton(AppLanguage.choose("Look for the game"), symbol: "magnifyingglass")
+
+        let pick = Theme.glassButton(AppLanguage.tr(ar: "اختيار مجلد...", en: "Choose folder…"), symbol: "folder")
+        pick.addAction(UIAction { [weak self] _ in self?.pickFolder() }, for: .touchUpInside)
+
+        let find = Theme.glassButton(AppLanguage.tr(ar: "إعادة الفحص", en: "Rescan"), symbol: "magnifyingglass")
         find.addAction(UIAction { [weak self] _ in self?.lookInAppFolder() }, for: .touchUpInside)
+
+        let files = Theme.glassButton(AppLanguage.tr(ar: "فتح مجلد \(Theme.appName) في الملفات", en: "Open \(Theme.appName) in Files"), symbol: "arrow.up.forward.app")
+        files.addAction(UIAction { [weak self] _ in self?.openAppFolderInFiles() }, for: .touchUpInside)
+
+        let actionsRow = UIStackView(arrangedSubviews: [pick, find])
+        actionsRow.spacing = 10
+        actionsRow.distribution = .fillEqually
+
         var views: [UIView] = [
-            note(AppLanguage.choose("Put your unpacked game folder, or the .zip or .rar it came in, into Files › On My iPhone › GTA V Port. When you come back, the app finds it by itself and unpacks an archive for you.")),
-            archivesStack, guide,   // an archive found here: Unpack is the next thing to do
-            UIStackView(arrangedSubviews: [files, UIView()]),
-            UIStackView(arrangedSubviews: [find, UIView()])
+            note(AppLanguage.tr(
+                ar: "الأسهل: في تطبيق الملفات، انقل مجلد اللعبة غير المضغوط إلى (على هذا الـ iPhone › \(Theme.appName)). يجد التطبيق ذلك بنفسه تلقائياً، أو اضغط الزر أدناه لعرض الشرح المصور خطوة بخطوة.",
+                en: "Easiest: in Files, move your unpacked game folder into On My iPhone › \(Theme.appName). The app finds it automatically, or tap below for the visual step-by-step guide."
+            )),
+            guide,
+            actionsRow,
+            UIStackView(arrangedSubviews: [files, UIView()])
         ]
         if GameFolder.insideLiveContainer {
             views.insert(note(AppLanguage.choose("In LiveContainer this app's folder is inside LiveContainer's own folder in Files, not directly in On My iPhone: Open the GTA V Port folder takes you there.")), at: 1)
         }
-        return card(AppLanguage.choose("Put the game in the GTA V Port folder"), views)
+        return card(AppLanguage.tr(ar: "موجودة بالفعل على هذا الـ iPhone", en: "Already on this iPhone"), views)
     }
 
     private func showGuide(startAt step: Int) {
@@ -216,60 +311,8 @@ final class GameFilesViewController: UIViewController, UIDocumentPickerDelegate,
         present(navigation, animated: true)
     }
 
-    /// The guide opens by itself the first time this screen has nothing at all to show (no game, archive or server).
-    private func showGuideOnce() {
-        let key = "addGameGuideShown"
-        guard !UserDefaults.standard.bool(forKey: key), !ProcessInfo.processInfo.arguments.contains("--no-add-game-guide") else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-            guard let self, self.view.window != nil, self.presentedViewController == nil, !self.install.isRunning else { return }
-            UserDefaults.standard.set(true, forKey: key)
-            GameFolder.log("Game files: no game yet, showing the add-the-game guide")
-            self.showGuide(startAt: 0)
-        }
-    }
-    #endif
-
-    private func linkSection() -> UIView {
-        linkField.placeholder = "https://…"
-        linkField.text = GameSettings.shared.assetServer
-        linkField.keyboardType = .URL
-        linkField.autocapitalizationType = .none
-        linkField.autocorrectionType = .no
-        linkField.returnKeyType = .go
-        linkField.clearButtonMode = .whileEditing
-        linkField.delegate = self
-        linkField.textColor = Theme.text
-        linkField.font = Theme.body(16)
-        linkField.backgroundColor = UIColor(white: 1, alpha: 0.08)
-        linkField.layer.cornerRadius = 12
-        linkField.layer.cornerCurve = .continuous
-        linkField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 1))
-        linkField.leftViewMode = .always
-        linkField.heightAnchor.constraint(equalToConstant: 46).isActive = true
-        linkField.accessibilityLabel = AppLanguage.choose("Link to your game files")
-        linkButton.addAction(UIAction { [weak self] _ in self?.useLink() }, for: .touchUpInside)
-        return card(AppLanguage.choose("From a link"), [
-            note(AppLanguage.interpolate(AppLanguage.choose("Paste a direct link to your game archive (zip or rar): the app downloads it, unpacks it as it goes, checks every file and deletes the archive. It needs about {arg0} free, not double. Keep the app open while it works."), [GameFiles.Report.size(Self.gameBytes)])),
-            note(AppLanguage.choose("A download page where you tap Download first works too: it opens here in a browser, and the app takes the download over.")),
-            note(AppLanguage.choose("Or the address of your own game server (for example your computer over Tailscale): the game then streams its files from there.")),
-            linkField, linkButton
-        ])
-    }
-
-    #if targetEnvironment(macCatalyst)
-    private func archiveSection() -> UIView {
-        archivesStack.axis = .vertical
-        archivesStack.spacing = 8
-        let pick = Theme.glassButton(AppLanguage.choose("Choose an archive…"), symbol: "doc.zipper")
-        pick.addAction(UIAction { [weak self] _ in self?.pickArchive() }, for: .touchUpInside)
-        let buttons = UIStackView(arrangedSubviews: [pick, UIView()])
-        return card(AppLanguage.choose("From an archive in Files"), [
-            note(AppLanguage.choose("Got a .zip or .rar of the game (or all parts of a multi-part one) in Files? The app unpacks it straight into its own folder and checks every file. No separate unzip app needed.")),
-            // GTA-62: the two reasons players found for a picker that does nothing.
-            note(AppLanguage.choose("Can't pick it? A cloud icon next to the file means it's still in iCloud Drive: move it to On My iPhone first. In LiveContainer, turn on Fix File Picker and Use LiveContainer's Bundle ID in GTA V Port's settings (under Fixes).")),
-            archivesStack, buttons
-        ])
-    }
+    /// Guide is opened on demand via the prominent "شرح طريقة إضافة الملفات" button so the Cloud Download card is immediately visible.
+    private func showGuideOnce() {}
     #endif
 
     private func progressSection() -> UIView {

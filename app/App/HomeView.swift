@@ -80,6 +80,7 @@ final class HomeView: UIView {
     private var selectedExperience: GameSettings.LaunchExperience = GameSettings.shared.launchExperience
     private let serverBrowserTrigger = UIButton(type: .system)
     private var isLaunching = false
+    private var hasGameFiles = false
 
     // Collapsible log drawer
     private let logDrawer = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterialDark))
@@ -290,6 +291,11 @@ final class HomeView: UIView {
             let card = SideModeCardView(experience: exp)
             card.addAction(UIAction { [weak self] _ in
                 guard let self, !self.isLaunching else { return }
+                if !self.hasGameFiles {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    self.onFiles?()
+                    return
+                }
                 self.applyExperience(exp, animated: true, notify: true)
             }, for: .touchUpInside)
             modeCards.append(card)
@@ -318,6 +324,10 @@ final class HomeView: UIView {
         serverBrowserTrigger.heightAnchor.constraint(equalToConstant: Theme.isPad ? 50 : (Theme.isCompactPhone ? 37 : 44)).isActive = true
         serverBrowserTrigger.addAction(UIAction { [weak self] _ in
             guard let self, !self.isLaunching else { return }
+            if !self.hasGameFiles {
+                self.onFiles?()
+                return
+            }
             if let open = self.onOpenServerBrowser {
                 open(self.selectedExperience)
             } else {
@@ -410,8 +420,37 @@ final class HomeView: UIView {
             serverBrowserTrigger.isHidden = !usesPicker
         }
 
-        // Dynamic button styling & label for Online vs FiveM RP
-        switch exp {
+        // Dynamic button styling & label for Online vs FiveM RP (or Install CTA when game files are missing)
+        updatePrimaryCTAStyle()
+
+        if notify {
+            onMap?(0)
+            onMode?(exp == .story ? 0 : 1)
+        }
+    }
+
+    private func updatePrimaryCTAStyle() {
+        if !hasGameFiles {
+            rpEditionPill.backgroundColor = Theme.goldAccent
+            rpEditionPill.textColor = UIColor(red: 0.06, green: 0.06, blue: 0.08, alpha: 1)
+            serverBrowserTrigger.configuration?.title = AppLanguage.tr(ar: "تنزيل وتثبيت ملفات اللعبة", en: "Download & Install Game Files")
+            serverBrowserTrigger.configuration?.image = UIImage(systemName: "arrow.down.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold))
+            serverBrowserTrigger.configuration?.baseBackgroundColor = Theme.goldAccent
+            serverBrowserTrigger.configuration?.baseForegroundColor = UIColor(red: 0.06, green: 0.06, blue: 0.08, alpha: 1)
+            serverBrowserTrigger.layer.shadowColor = Theme.goldAccent.cgColor
+            if !isLaunching {
+                playButton.isHidden = true
+                serverBrowserTrigger.isHidden = false
+            }
+            return
+        }
+        serverBrowserTrigger.configuration?.image = UIImage(systemName: "play.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold))
+        if !isLaunching {
+            let usesPicker = (selectedExperience != .story)
+            playButton.isHidden = usesPicker
+            serverBrowserTrigger.isHidden = !usesPicker
+        }
+        switch selectedExperience {
         case .story:
             rpEditionPill.backgroundColor = Theme.goldAccent
             rpEditionPill.textColor = UIColor(red: 0.06, green: 0.06, blue: 0.08, alpha: 1)
@@ -430,11 +469,6 @@ final class HomeView: UIView {
             serverBrowserTrigger.configuration?.baseForegroundColor = UIColor(red: 0.05, green: 0.05, blue: 0.09, alpha: 1)
             serverBrowserTrigger.layer.shadowColor = Theme.rpPurple.cgColor
         }
-
-        if notify {
-            onMap?(0)
-            onMode?(exp == .story ? 0 : 1)
-        }
     }
 
     // MARK: - Public Sync Methods
@@ -443,11 +477,7 @@ final class HomeView: UIView {
         socialButton.configuration?.title = AppLanguage.tr(ar: "تواصل", en: "Social")
         languageButton.configuration?.title = AppLanguage.tr(ar: "العربية", en: "EN")
         playButton.configuration?.title = AppLanguage.tr(ar: "العب طور القصة الآن", en: "Play Story Mode")
-        if selectedExperience == .online {
-            serverBrowserTrigger.configuration?.title = AppLanguage.tr(ar: "خيارات الأونلاين واللعب", en: "Online Sessions & Play")
-        } else {
-            serverBrowserTrigger.configuration?.title = AppLanguage.tr(ar: "اختيار سيرفر FiveM واللعب", en: "Select FiveM Server")
-        }
+        updatePrimaryCTAStyle()
         logTitleLabel.text = AppLanguage.tr(
             ar: "سجل النظام · iOS \(UIDevice.current.systemVersion) · \(GameSettings.shared.tier.memoryLimitMB) MB",
             en: "Engine Log · iOS \(UIDevice.current.systemVersion) · \(GameSettings.shared.tier.memoryLimitMB) MB"
@@ -456,12 +486,32 @@ final class HomeView: UIView {
     }
 
     func setFiles(_ state: FilesState, title: String, detail: String) {
-        if state == .ready {
+        hasGameFiles = (state == .ready)
+        for card in modeCards {
+            card.setInstalled(hasGameFiles)
+            if hasGameFiles {
+                card.setSelected(card.experience == selectedExperience, animated: false)
+            }
+        }
+        updatePrimaryCTAStyle()
+
+        switch state {
+        case .ready:
             filesLabel.text = AppLanguage.tr(ar: "جاهز للتشغيل · 1,420 لاعب متصل", en: "Ready · 1,420 Online")
-            filesPill.layer.borderColor = Theme.ok.withAlphaComponent(0.55).cgColor
-        } else {
+            filesPill.layer.borderColor = Theme.ok.withAlphaComponent(0.60).cgColor
+            filesPill.backgroundColor = UIColor.black.withAlphaComponent(0.58)
+        case .busy:
             filesLabel.text = title
-            filesPill.layer.borderColor = (state == .problem ? Theme.problem : Theme.warning).withAlphaComponent(0.55).cgColor
+            filesPill.layer.borderColor = Theme.goldAccent.withAlphaComponent(0.75).cgColor
+            filesPill.backgroundColor = UIColor.black.withAlphaComponent(0.68)
+        case .attention:
+            filesLabel.text = AppLanguage.tr(ar: "تنزيل ملفات اللعبة (غير مثبت)", en: "Download Game Files (Not Installed)")
+            filesPill.layer.borderColor = Theme.goldAccent.withAlphaComponent(0.85).cgColor
+            filesPill.backgroundColor = Theme.goldAccent.withAlphaComponent(0.18)
+        case .problem:
+            filesLabel.text = AppLanguage.tr(ar: "تنزيل / إصلاح ملفات اللعبة", en: "Download / Fix Game Files")
+            filesPill.layer.borderColor = Theme.problem.withAlphaComponent(0.80).cgColor
+            filesPill.backgroundColor = Theme.problem.withAlphaComponent(0.20)
         }
         filesSpinner.isHidden = state != .busy
         filesIcon.isHidden = state == .busy
@@ -469,7 +519,7 @@ final class HomeView: UIView {
 
         let (symbol, color): (String, UIColor) = switch state {
         case .ready: ("checkmark.shield.fill", Theme.ok)
-        case .attention: ("folder.badge.plus", Theme.warning)
+        case .attention: ("arrow.down.circle.fill", Theme.goldAccent)
         case .problem: ("exclamationmark.triangle.fill", Theme.problem)
         case .busy: ("", .white)
         }
@@ -551,6 +601,8 @@ private final class SideModeCardView: UIControl {
     private let thumbView = UIImageView()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
+    private let notInstalledBadge = UILabel()
+    private var installed = false
 
     private var accentColor: UIColor {
         switch experience {
@@ -617,6 +669,16 @@ private final class SideModeCardView: UIControl {
         textStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(textStack)
 
+        notInstalledBadge.text = AppLanguage.tr(ar: "  🔒 غير مثبت  ", en: "  🔒 Not Installed  ")
+        notInstalledBadge.font = Theme.body(Theme.isCompactPhone ? 9 : 10, .black)
+        notInstalledBadge.textColor = UIColor(red: 0.08, green: 0.06, blue: 0.04, alpha: 1)
+        notInstalledBadge.backgroundColor = Theme.goldAccent
+        notInstalledBadge.layer.cornerRadius = 7
+        notInstalledBadge.clipsToBounds = true
+        notInstalledBadge.isUserInteractionEnabled = false
+        notInstalledBadge.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(notInstalledBadge)
+
         let cardH: CGFloat = Theme.isPad ? 72 : (Theme.isCompactPhone ? 48 : 58)
         let thumbW: CGFloat = Theme.isPad ? 92 : (Theme.isCompactPhone ? 62 : 76)
         let pad: CGFloat = Theme.isCompactPhone ? 6 : 8
@@ -646,6 +708,10 @@ private final class SideModeCardView: UIControl {
             textStack.leadingAnchor.constraint(equalTo: thumbView.trailingAnchor, constant: 10),
             textStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
             textStack.centerYAnchor.constraint(equalTo: centerYAnchor),
+
+            notInstalledBadge.topAnchor.constraint(equalTo: topAnchor, constant: 5),
+            notInstalledBadge.leadingAnchor.constraint(equalTo: thumbView.leadingAnchor, constant: 3),
+            notInstalledBadge.heightAnchor.constraint(equalToConstant: Theme.isCompactPhone ? 15 : 17),
         ])
         refreshLanguage()
     }
@@ -653,6 +719,7 @@ private final class SideModeCardView: UIControl {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func refreshLanguage() {
+        notInstalledBadge.text = AppLanguage.tr(ar: "  🔒 غير مثبت  ", en: "  🔒 Not Installed  ")
         switch experience {
         case .story:
             titleLabel.text = AppLanguage.tr(ar: "طور القصة", en: "Story Mode")
@@ -669,7 +736,21 @@ private final class SideModeCardView: UIControl {
         }
     }
 
+    func setInstalled(_ installed: Bool) {
+        self.installed = installed
+        notInstalledBadge.isHidden = installed
+        thumbView.alpha = installed ? 1.0 : 0.45
+        if !installed {
+            layer.borderColor = UIColor(white: 1, alpha: 0.14).cgColor
+            layer.borderWidth = 1.0
+            accentBar.alpha = 0.0
+            tintOverlay.backgroundColor = UIColor.black.withAlphaComponent(0.48)
+            transform = .identity
+        }
+    }
+
     func setSelected(_ selected: Bool, animated: Bool) {
+        guard installed else { return }
         let updates = {
             self.layer.borderColor = (selected ? self.accentColor : UIColor(white: 1, alpha: 0.16)).cgColor
             self.layer.borderWidth = selected ? 2.0 : 1.0
