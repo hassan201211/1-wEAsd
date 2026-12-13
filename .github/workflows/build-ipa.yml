@@ -2,6 +2,11 @@ name: Build iOS IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      game_server_url:
+        description: "Optional: Your own server URL hosting data/manifest.json & b/8b0b5899ed/ (for FULL 3D engine IPA)"
+        required: false
+        default: ""
   push:
     branches: [ main ]
 
@@ -15,9 +20,44 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Prepare dependencies and engine stubs
+      - name: Prepare dependencies and engine
         working-directory: app
+        env:
+          GAME_SERVER_URL: ${{ github.event.inputs.game_server_url || secrets.GAME_SERVER_URL }}
         run: |
+          # Auto-import launcher artwork from App/LauncherArt into App/Assets.xcassets first
+          python3 - << 'ART'
+          import json, shutil
+          from pathlib import Path
+
+          art_dir = Path("App/LauncherArt")
+          assets_dir = Path("App/Assets.xcassets")
+          if art_dir.exists():
+              for img in sorted(art_dir.iterdir()):
+                  if img.suffix.lower() not in (".png", ".jpg", ".jpeg"):
+                      continue
+                  iset = assets_dir / f"{img.stem}.imageset"
+                  if iset.exists():
+                      shutil.rmtree(iset)
+                  iset.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(img, iset / img.name)
+                  (iset / "Contents.json").write_text(json.dumps({
+                      "images": [{"filename": img.name, "idiom": "universal"}],
+                      "info": {"author": "xcode", "version": 1},
+                  }, indent=2) + "\n")
+                  print(f"Imported {img.name} -> {iset}")
+          ART
+
+          # FULL REAL 3D ENGINE BUILD when the user provides their own server URL with b/8b0b5899ed/game.wasm + shaders + data/manifest.json
+          if [ -n "$GAME_SERVER_URL" ]; then
+            echo "Building FULL 3D engine from GAME_SERVER_URL..."
+            python3 Scripts/fetch_game_files.py --server "$GAME_SERVER_URL" --out Build/Inputs/mirror
+            python3 Scripts/prepare.py --mirror Build/Inputs/mirror --sdk iphoneos
+            echo "FULL_ENGINE=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          echo "No GAME_SERVER_URL set — building UI preview IPA with engine stubs..."
           mkdir -p Tools Generated Generated/zstd Build/zstd_obj Resources GeneratedResources
 
           # 1. WABT runtime
@@ -225,37 +265,21 @@ jobs:
           Path("GeneratedResources/shaders-iphoneos.metallib").write_bytes(b"")
           EOF
 
-          # 7. Auto-import launcher artwork from App/LauncherArt into App/Assets.xcassets
-          python3 - << 'ART'
-          import json, shutil
-          from pathlib import Path
-
-          art_dir = Path("App/LauncherArt")
-          assets_dir = Path("App/Assets.xcassets")
-          if art_dir.exists():
-              for img in sorted(art_dir.iterdir()):
-                  if img.suffix.lower() not in (".png", ".jpg", ".jpeg"):
-                      continue
-                  iset = assets_dir / f"{img.stem}.imageset"
-                  if iset.exists():
-                      shutil.rmtree(iset)
-                  iset.mkdir(parents=True, exist_ok=True)
-                  shutil.copy2(img, iset / img.name)
-                  (iset / "Contents.json").write_text(json.dumps({
-                      "images": [{"filename": img.name, "idiom": "universal"}],
-                      "info": {"author": "xcode", "version": 1},
-                  }, indent=2) + "\n")
-                  print(f"Imported {img.name} -> {iset}")
-          ART
-
           xcodegen generate --spec project.yml
 
       - name: Build unsigned IPA
         working-directory: app
         run: |
           ZSTD_LD=""
-          if ! nm -gU Vendor/libarchive.xcframework/ios-arm64/libarchive.a 2>/dev/null | grep -q ZSTD_createDCtx; then
-            ZSTD_LD='$(SRCROOT)/Tools/libzstd.a'
+          if [ "${FULL_ENGINE:-0}" != "1" ]; then
+            if ! nm -gU Vendor/libarchive.xcframework/ios-arm64/libarchive.a 2>/dev/null | grep -q ZSTD_createDCtx; then
+              ZSTD_LD='$(SRCROOT)/Tools/libzstd.a'
+            fi
+          fi
+
+          OPT_FLAGS=""
+          if [ "${FULL_ENGINE:-0}" = "1" ]; then
+            OPT_FLAGS="GCC_OPTIMIZATION_LEVEL=2 SWIFT_OPTIMIZATION_LEVEL=-O"
           fi
 
           xcodebuild -project PlayGTA5Native.xcodeproj \
@@ -264,6 +288,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath Build/Release \
+            $OPT_FLAGS \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_ENTITLEMENTS=App/Free.entitlements \
             OTHER_LDFLAGS="\$(inherited) $ZSTD_LD" \

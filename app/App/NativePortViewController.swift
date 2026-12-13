@@ -515,13 +515,31 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
             self.present(nav, animated: true)
         }
         home.onImportZip = { [weak self] in self?.showGameFiles() }
+        home.onOpenSocial = { [weak self] in
+            guard let self, self.presentedViewController == nil else { return }
+            self.present(SocialLinksViewController(), animated: true)
+        }
         home.onOpenServerBrowser = { [weak self] experience in
             guard let self, !self.engineStarted, self.presentedViewController == nil else { return }
+            if experience == .online {
+                let picker = OnlineSessionViewController()
+                picker.onLaunchOnline = { [weak self] sessionMode, target in
+                    guard let self else { return }
+                    GameSettings.shared.launchExperience = .online
+                    GameSettings.shared.onlineSessionMode = sessionMode
+                    GameSettings.shared.sandboxMap = 0 // Full Los Santos Online map
+                    self.appendLog("GTA Online: launching \(sessionMode.rawValue) session (\(target)).")
+                    self.refreshModeChoice()
+                    self.startEngine()
+                }
+                self.present(picker, animated: true)
+                return
+            }
             let browser = ServerBrowserViewController(experience: experience)
             browser.onJoinServer = { [weak self] server in
                 guard let self else { return }
                 GameSettings.shared.launchExperience = experience
-                GameSettings.shared.sandboxMap = 0 // Always load the full real Los Santos map for FiveM RP & Online
+                GameSettings.shared.sandboxMap = 0 // Always load the full real Los Santos map for FiveM RP
                 self.appendLog("Server Browser: joining \(server.name) (\(server.ip)) in \(experience.title).")
                 self.refreshModeChoice()
                 self.startEngine()
@@ -603,6 +621,7 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
             modeOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         modeOverlay.onOpenPhone = { [weak self] in self?.showFiveMPhone() }
+        modeOverlay.onOpenRPMap = { [weak self] in self?.showFiveMRPMap() }
         modeOverlay.onQuickCar = { [weak self] in self?.spawnQuickExperienceVehicle() }
         modeOverlay.onOpenOnlineMissions = { [weak self] in self?.showOnlineMissionsHub() }
         modeOverlay.onOpenCheats = { [weak self] in self?.showFreeVIPCheatMenu() }
@@ -917,6 +936,21 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
             || line.hasPrefix("Engine stopped at unported host function:") {
             if stableTimer?.isValid != false { ModGuard.stoppedWhileStarting() }
             showEngineStopped()
+        }
+        if engineStarted, worldReadyAt == nil, line.hasPrefix("Game entry point returned ") {
+            // Engine returned immediately before WORLD_READY (usually an IPA compiled with empty GitHub stubs without game.wasm).
+            engineStarted = false
+            home.setLaunching(false)
+            home.settingsButton.isHidden = false
+            home.layoutButton.isHidden = false
+            updatePlayEnabled()
+            showWhenFree(
+                title: AppLanguage.tr(ar: "ملف محرك اللعبة (game.wasm) غير مدمج في الـ IPA", en: "Engine binary (game.wasm) not bundled in IPA"),
+                message: AppLanguage.tr(
+                    ar: "هذا الـ IPA تم بناؤه عبر GitHub بملفات محاكاة فارغة بدون نواة اللعبة (game.wasm)، لذلك يتوقف بعد شاشة روكستار. لتشغيل عالم GTA V ثلاثي الأبعاد يجب البناء مع ملف game.wasm الأصلي عبر build_ipa.sh --mirror.",
+                    en: "This IPA was built with GitHub stub placeholders without game.wasm, so the engine exits after the intro. Build with build_ipa.sh --mirror and game.wasm to enter the 3D world."
+                )
+            )
         }
         if !written { LogWriter.shared.write(line) }
         for key in ["[wgpu] fps:", "[wgpu] draw costs", "Native frame costs:", "Phone memory:", "WORLD_READY"] where line.hasPrefix(key) {
@@ -1571,12 +1605,11 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
         }
         updatePlayEnabled()
     }
-    /// Play needs game files and a chosen mode.
+    /// Play is always tappable when idle: if game files aren't chosen yet, startEngine() opens Game Files directly.
     private func updatePlayEnabled() {
-        let server = Self.isServerAddress(GameSettings.shared.assetServer)
-        let ready = !engineStarted && !GameInstallManager.shared.isRunning && (GameFolder.isChosen || server) && GameSettings.shared.gameModeChoice != nil
-        launchButton.isEnabled = ready
-        home.setServerButtonEnabled(!engineStarted && !GameInstallManager.shared.isRunning)
+        let canTap = !engineStarted && !GameInstallManager.shared.isRunning
+        launchButton.isEnabled = canTap
+        home.setServerButtonEnabled(canTap)
     }
     static func isServerAddress(_ text: String) -> Bool {
         guard let url = URL(string: text), let scheme = url.scheme?.lowercased(), let host = url.host else { return false }
@@ -2198,6 +2231,31 @@ final class NativePortViewController: UIViewController, MTKViewDelegate {
             self?.showModeToast(AppLanguage.tr(ar: "تم استلام +$\(InGameModeOverlayView.fmt(job.reward)) ✓", en: "Paid +$\(InGameModeOverlayView.fmt(job.reward)) ✓"))
         }
         present(phone, animated: true)
+    }
+
+    private func showFiveMRPMap() {
+        guard engineStarted, presentedViewController == nil else { return }
+        touchControls.reset()
+        controllerPad.reset()
+        var missionBuf = [CChar](repeating: 0, count: 128)
+        var pos: [Float] = [0, 0, 0]
+        var replay: Int32 = 0
+        let coords: (Float, Float, Float)? = PGStoryContext(&missionBuf, missionBuf.count, &pos, &replay) ? (pos[0], pos[1], pos[2]) : nil
+        let mapVC = FiveMRPMapViewController(playerPos: coords)
+        mapVC.onSetGPS = { [weak self] zone in
+            guard let self else { return }
+            let gpsJob = FiveMJob(
+                id: "gps_\(Int(zone.x))_\(Int(zone.y))",
+                titleAr: "GPS · \(zone.titleAr)", titleEn: "GPS · \(zone.titleEn)",
+                descAr: zone.detailAr, descEn: zone.detailEn,
+                reward: 15_000, targetX: zone.x, targetY: zone.y, symbol: zone.symbol
+            )
+            self.activeRPJob = gpsJob
+            self.modeOverlay.refreshTelemetry(playerPos: coords, activeJob: gpsJob)
+            self.showModeToast(AppLanguage.tr(ar: "تم تعيين GPS إلى \(zone.title) ✓", en: "GPS set to \(zone.title) ✓"))
+        }
+        mapVC.onOpenGarage = { [weak self] in self?.showFiveMPhone() }
+        present(mapVC, animated: true)
     }
 
     private func showOnlineMissionsHub() {

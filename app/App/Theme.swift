@@ -5,6 +5,9 @@ import UIKit
 enum Theme {
     static let appName = "FIVE RP"
     static let telegramURL = URL(string: "https://t.me/fivestarport")!
+    static let instagramURL = URL(string: "https://instagram.com/")!
+    static let tiktokURL = URL(string: "https://tiktok.com/")!
+    static let goldAccent = UIColor(red: 0.98, green: 0.77, blue: 0.14, alpha: 1)     // Signature Gold (Social & Online)
     static let appVersion: String = {
         let info = Bundle.main.infoDictionary
         return "v\(info?["CFBundleShortVersionString"] as? String ?? "?")" + (isLite ? " Lite" : "")

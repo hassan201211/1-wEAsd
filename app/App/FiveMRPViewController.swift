@@ -13,6 +13,7 @@ import UIKit
 
 final class InGameModeOverlayView: UIView {
     var onOpenPhone: (() -> Void)?
+    var onOpenRPMap: (() -> Void)?
     var onQuickCar: (() -> Void)?
     var onOpenOnlineMissions: (() -> Void)?
     var onOpenCheats: (() -> Void)?
@@ -139,13 +140,16 @@ final class InGameModeOverlayView: UIView {
             })
             refreshTelemetry(playerPos: nil, activeJob: nil)
         case .realLifeRP:
-            // FiveM RP: completely distinct FiveM HUD + custom FiveM Smartphone OS!
+            // FiveM RP: completely distinct FiveM HUD + custom FiveM Map + FiveM Smartphone OS!
             isHidden = false
             fivemStatusBar.isHidden = false
             let gang = FiveMGang.byID(GameSettings.shared.rpGangID)
             badgeDot.backgroundColor = gang.color
             actionsStack.addArrangedSubview(makeMiniButton(AppLanguage.tr(ar: "نقال 5M", en: "5M Phone"), symbol: "iphone.gen3", tint: Theme.rpPurple) { [weak self] in
                 self?.onOpenPhone?()
+            })
+            actionsStack.addArrangedSubview(makeMiniButton(AppLanguage.tr(ar: "خريطة RP", en: "RP Map"), symbol: "map.fill", tint: Theme.vipEmerald) { [weak self] in
+                self?.onOpenRPMap?()
             })
             actionsStack.addArrangedSubview(makeMiniButton(AppLanguage.tr(ar: "كراجي", en: "Garage"), symbol: "car.fill") { [weak self] in
                 self?.onQuickCar?()
@@ -1084,4 +1088,306 @@ final class OnlineMissionsViewController: UIViewController {
     }
 
     @objc private func close() { dismiss(animated: true) }
+}
+
+// MARK: - Interactive FiveM Real Life RP Tactical City Map
+
+final class FiveMRPMapViewController: UIViewController {
+    var onSetGPS: ((RPMapZone) -> Void)?
+    var onOpenGarage: (() -> Void)?
+
+    private var playerPos: (Float, Float, Float)?
+    private var selectedZone: RPMapZone = RPMapZone.all[0]
+    private var blipButtons: [(zone: RPMapZone, button: UIButton)] = []
+
+    private let mapCanvas = UIView()
+    private let playerMarker = UIView()
+    private let detailTitle = UILabel()
+    private let detailSub = UILabel()
+    private let detailCoords = UILabel()
+    private let gpsBtn = UIButton(type: .system)
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
+
+    init(playerPos: (Float, Float, Float)?) {
+        self.playerPos = playerPos
+        super.init(nibName: nil, bundle: nil)
+        modalPresentationStyle = .overFullScreen
+        modalTransitionStyle = .crossDissolve
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        overrideUserInterfaceStyle = .dark
+        view.backgroundColor = UIColor.black.withAlphaComponent(0.76)
+        view.semanticContentAttribute = .forceLeftToRight
+
+        let card = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterialDark))
+        card.layer.cornerRadius = 22
+        card.layer.cornerCurve = .continuous
+        card.clipsToBounds = true
+        card.layer.borderWidth = 1.2
+        card.layer.borderColor = Theme.rpPurple.withAlphaComponent(0.55).cgColor
+        card.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(card)
+
+        // Header
+        let header = UILabel()
+        header.text = AppLanguage.tr(ar: "خريطة الحياة الواقعية · FiveM San Andreas", en: "FiveM RP City Map · San Andreas")
+        header.font = Theme.display(Theme.isCompactPhone ? 15 : 18, .black)
+        header.textColor = .white
+        header.translatesAutoresizingMaskIntoConstraints = false
+        card.contentView.addSubview(header)
+
+        let closeBtn = UIButton(type: .system)
+        closeBtn.setImage(UIImage(systemName: "xmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .bold)), for: .normal)
+        closeBtn.tintColor = .white
+        closeBtn.translatesAutoresizingMaskIntoConstraints = false
+        closeBtn.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .touchUpInside)
+        card.contentView.addSubview(closeBtn)
+
+        // Left: Styled FiveM Tactical Map Grid with San Andreas RP Blips
+        mapCanvas.backgroundColor = UIColor(red: 0.05, green: 0.08, blue: 0.13, alpha: 1)
+        mapCanvas.layer.cornerRadius = 16
+        mapCanvas.layer.borderWidth = 1
+        mapCanvas.layer.borderColor = UIColor(white: 1, alpha: 0.14).cgColor
+        mapCanvas.clipsToBounds = true
+        mapCanvas.translatesAutoresizingMaskIntoConstraints = false
+        card.contentView.addSubview(mapCanvas)
+
+        // Stylized island silhouette + grid lines inside mapCanvas
+        let island = UIView()
+        island.backgroundColor = UIColor(red: 0.11, green: 0.15, blue: 0.20, alpha: 1)
+        island.layer.cornerRadius = 42
+        island.layer.borderWidth = 1.2
+        island.layer.borderColor = UIColor(red: 0.25, green: 0.45, blue: 0.65, alpha: 0.45).cgColor
+        island.translatesAutoresizingMaskIntoConstraints = false
+        mapCanvas.addSubview(island)
+
+        // District labels on the FiveM map
+        let districts: [(String, CGFloat, CGFloat)] = [
+            ("PALETO BAY", 0.46, 0.14),
+            ("SANDY SHORES", 0.68, 0.36),
+            ("VINEWOOD", 0.36, 0.56),
+            ("LOS SANTOS", 0.52, 0.72),
+            ("LSIA", 0.32, 0.86),
+        ]
+        for (name, rx, ry) in districts {
+            let lbl = UILabel()
+            lbl.text = name
+            lbl.font = .monospacedSystemFont(ofSize: 9, weight: .bold)
+            lbl.textColor = UIColor(white: 1, alpha: 0.26)
+            lbl.translatesAutoresizingMaskIntoConstraints = false
+            mapCanvas.addSubview(lbl)
+            NSLayoutConstraint.activate([
+                NSLayoutConstraint(item: lbl, attribute: .centerX, relatedBy: .equal, toItem: mapCanvas, attribute: .trailing, multiplier: rx, constant: 0),
+                NSLayoutConstraint(item: lbl, attribute: .centerY, relatedBy: .equal, toItem: mapCanvas, attribute: .bottom, multiplier: ry, constant: 0),
+            ])
+        }
+
+        // Plot all 12 RPMapZone blips using normalized GTA V San Andreas coordinates
+        for zone in RPMapZone.all {
+            let btn = UIButton(type: .system)
+            btn.backgroundColor = zone.color.withAlphaComponent(0.92)
+            btn.setImage(UIImage(systemName: zone.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: Theme.isCompactPhone ? 10 : 12, weight: .bold)), for: .normal)
+            btn.tintColor = .white
+            let s: CGFloat = Theme.isCompactPhone ? 24 : 28
+            btn.layer.cornerRadius = s / 2
+            btn.layer.borderWidth = 1.5
+            btn.layer.borderColor = UIColor.white.cgColor
+            btn.translatesAutoresizingMaskIntoConstraints = false
+            btn.addAction(UIAction { [weak self] _ in self?.selectZone(zone) }, for: .touchUpInside)
+            mapCanvas.addSubview(btn)
+
+            let norm = Self.normalize(x: zone.x, y: zone.y)
+            NSLayoutConstraint.activate([
+                btn.widthAnchor.constraint(equalToConstant: s),
+                btn.heightAnchor.constraint(equalToConstant: s),
+                NSLayoutConstraint(item: btn, attribute: .centerX, relatedBy: .equal, toItem: mapCanvas, attribute: .trailing, multiplier: norm.x, constant: 0),
+                NSLayoutConstraint(item: btn, attribute: .centerY, relatedBy: .equal, toItem: mapCanvas, attribute: .bottom, multiplier: norm.y, constant: 0),
+            ])
+            blipButtons.append((zone, btn))
+        }
+
+        // Live Player Blue Dot
+        playerMarker.backgroundColor = UIColor.systemCyan
+        playerMarker.layer.cornerRadius = 6
+        playerMarker.layer.borderWidth = 2
+        playerMarker.layer.borderColor = UIColor.white.cgColor
+        playerMarker.translatesAutoresizingMaskIntoConstraints = false
+        mapCanvas.addSubview(playerMarker)
+        let pNorm = Self.normalize(x: playerPos?.0 ?? -75, y: playerPos?.1 ?? -818)
+        NSLayoutConstraint.activate([
+            playerMarker.widthAnchor.constraint(equalToConstant: 12),
+            playerMarker.heightAnchor.constraint(equalToConstant: 12),
+            NSLayoutConstraint(item: playerMarker, attribute: .centerX, relatedBy: .equal, toItem: mapCanvas, attribute: .trailing, multiplier: pNorm.x, constant: 0),
+            NSLayoutConstraint(item: playerMarker, attribute: .centerY, relatedBy: .equal, toItem: mapCanvas, attribute: .bottom, multiplier: pNorm.y, constant: 0),
+        ])
+
+        // Right: Selected RP Zone Details + Scrollable List of All RP Locations
+        let rightPane = UIView()
+        rightPane.backgroundColor = UIColor(white: 1, alpha: 0.06)
+        rightPane.layer.cornerRadius = 16
+        rightPane.layer.borderWidth = 1
+        rightPane.layer.borderColor = UIColor(white: 1, alpha: 0.12).cgColor
+        rightPane.translatesAutoresizingMaskIntoConstraints = false
+        card.contentView.addSubview(rightPane)
+
+        detailTitle.font = Theme.display(Theme.isCompactPhone ? 13.5 : 16, .black)
+        detailTitle.textColor = .white
+        detailTitle.textAlignment = .right
+        detailTitle.translatesAutoresizingMaskIntoConstraints = false
+        rightPane.addSubview(detailTitle)
+
+        detailSub.font = Theme.body(Theme.isCompactPhone ? 10.5 : 12, .medium)
+        detailSub.textColor = Theme.secondaryText
+        detailSub.textAlignment = .right
+        detailSub.numberOfLines = 2
+        detailSub.translatesAutoresizingMaskIntoConstraints = false
+        rightPane.addSubview(detailSub)
+
+        detailCoords.font = .monospacedDigitSystemFont(ofSize: 10.5, weight: .bold)
+        detailCoords.textColor = Theme.vipEmerald
+        detailCoords.textAlignment = .right
+        detailCoords.translatesAutoresizingMaskIntoConstraints = false
+        rightPane.addSubview(detailCoords)
+
+        var gpsCfg = UIButton.Configuration.filled()
+        gpsCfg.title = AppLanguage.tr(ar: "تعيين GPS للوجهة", en: "Set RP GPS Waypoint")
+        gpsCfg.image = UIImage(systemName: "location.fill")
+        gpsCfg.imagePadding = 6
+        gpsCfg.cornerStyle = .capsule
+        gpsCfg.baseBackgroundColor = Theme.rpPurple
+        gpsCfg.baseForegroundColor = .white
+        gpsCfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
+            var a = a; a.font = Theme.body(12.5, .heavy); return a
+        }
+        gpsBtn.configuration = gpsCfg
+        gpsBtn.translatesAutoresizingMaskIntoConstraints = false
+        gpsBtn.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            let zone = self.selectedZone
+            let cb = self.onSetGPS
+            self.dismiss(animated: true) { cb?(zone) }
+        }, for: .touchUpInside)
+        rightPane.addSubview(gpsBtn)
+
+        let listScroll = UIScrollView()
+        listScroll.translatesAutoresizingMaskIntoConstraints = false
+        rightPane.addSubview(listScroll)
+
+        let listStack = UIStackView()
+        listStack.axis = .vertical
+        listStack.spacing = 6
+        listStack.translatesAutoresizingMaskIntoConstraints = false
+        listScroll.addSubview(listStack)
+
+        for zone in RPMapZone.all {
+            let row = UIButton(type: .system)
+            var cfg = UIButton.Configuration.filled()
+            cfg.title = zone.title
+            cfg.image = UIImage(systemName: zone.symbol)
+            cfg.imagePadding = 7
+            cfg.baseBackgroundColor = UIColor(white: 1, alpha: 0.08)
+            cfg.baseForegroundColor = .white
+            cfg.cornerStyle = .medium
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
+            cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
+                var a = a; a.font = Theme.body(11.5, .bold); return a
+            }
+            row.configuration = cfg
+            row.contentHorizontalAlignment = .trailing
+            row.tintColor = zone.color
+            row.addAction(UIAction { [weak self] _ in self?.selectZone(zone) }, for: .touchUpInside)
+            listStack.addArrangedSubview(row)
+        }
+
+        let safe = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            card.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            card.centerYAnchor.constraint(equalTo: safe.centerYAnchor),
+            card.widthAnchor.constraint(equalTo: safe.widthAnchor, multiplier: Theme.isPad ? 0.86 : 0.94),
+            card.heightAnchor.constraint(equalTo: safe.heightAnchor, multiplier: Theme.isCompactPhone ? 0.90 : 0.86),
+
+            header.topAnchor.constraint(equalTo: card.contentView.topAnchor, constant: 12),
+            header.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 16),
+
+            closeBtn.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            closeBtn.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -14),
+
+            mapCanvas.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 10),
+            mapCanvas.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 14),
+            mapCanvas.bottomAnchor.constraint(equalTo: card.contentView.bottomAnchor, constant: -14),
+            mapCanvas.widthAnchor.constraint(equalTo: card.contentView.widthAnchor, multiplier: 0.56),
+
+            island.centerXAnchor.constraint(equalTo: mapCanvas.centerXAnchor),
+            island.centerYAnchor.constraint(equalTo: mapCanvas.centerYAnchor),
+            island.widthAnchor.constraint(equalTo: mapCanvas.widthAnchor, multiplier: 0.72),
+            island.heightAnchor.constraint(equalTo: mapCanvas.heightAnchor, multiplier: 0.86),
+
+            rightPane.topAnchor.constraint(equalTo: mapCanvas.topAnchor),
+            rightPane.leadingAnchor.constraint(equalTo: mapCanvas.trailingAnchor, constant: 12),
+            rightPane.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -14),
+            rightPane.bottomAnchor.constraint(equalTo: mapCanvas.bottomAnchor),
+
+            detailTitle.topAnchor.constraint(equalTo: rightPane.topAnchor, constant: 12),
+            detailTitle.leadingAnchor.constraint(equalTo: rightPane.leadingAnchor, constant: 12),
+            detailTitle.trailingAnchor.constraint(equalTo: rightPane.trailingAnchor, constant: -12),
+
+            detailSub.topAnchor.constraint(equalTo: detailTitle.bottomAnchor, constant: 4),
+            detailSub.leadingAnchor.constraint(equalTo: detailTitle.leadingAnchor),
+            detailSub.trailingAnchor.constraint(equalTo: detailTitle.trailingAnchor),
+
+            detailCoords.topAnchor.constraint(equalTo: detailSub.bottomAnchor, constant: 4),
+            detailCoords.leadingAnchor.constraint(equalTo: detailTitle.leadingAnchor),
+            detailCoords.trailingAnchor.constraint(equalTo: detailTitle.trailingAnchor),
+
+            gpsBtn.topAnchor.constraint(equalTo: detailCoords.bottomAnchor, constant: 8),
+            gpsBtn.leadingAnchor.constraint(equalTo: detailTitle.leadingAnchor),
+            gpsBtn.trailingAnchor.constraint(equalTo: detailTitle.trailingAnchor),
+            gpsBtn.heightAnchor.constraint(equalToConstant: Theme.isCompactPhone ? 32 : 36),
+
+            listScroll.topAnchor.constraint(equalTo: gpsBtn.bottomAnchor, constant: 8),
+            listScroll.leadingAnchor.constraint(equalTo: rightPane.leadingAnchor, constant: 8),
+            listScroll.trailingAnchor.constraint(equalTo: rightPane.trailingAnchor, constant: -8),
+            listScroll.bottomAnchor.constraint(equalTo: rightPane.bottomAnchor, constant: -8),
+
+            listStack.topAnchor.constraint(equalTo: listScroll.contentLayoutGuide.topAnchor),
+            listStack.bottomAnchor.constraint(equalTo: listScroll.contentLayoutGuide.bottomAnchor),
+            listStack.leadingAnchor.constraint(equalTo: listScroll.contentLayoutGuide.leadingAnchor),
+            listStack.trailingAnchor.constraint(equalTo: listScroll.contentLayoutGuide.trailingAnchor),
+            listStack.widthAnchor.constraint(equalTo: listScroll.frameLayoutGuide.widthAnchor),
+        ])
+
+        selectZone(RPMapZone.all[0])
+    }
+
+    private func selectZone(_ zone: RPMapZone) {
+        selectedZone = zone
+        detailTitle.text = zone.title
+        detailSub.text = zone.detail
+        if let pos = playerPos {
+            let dist = Int(hypot(Double(pos.0 - zone.x), Double(pos.1 - zone.y)))
+            detailCoords.text = AppLanguage.tr(
+                ar: "المسافة: \(dist) متر · X:\(Int(zone.x)) Y:\(Int(zone.y))",
+                en: "Distance: \(dist)m · X:\(Int(zone.x)) Y:\(Int(zone.y))"
+            )
+        } else {
+            detailCoords.text = "GPS · X:\(Int(zone.x))  Y:\(Int(zone.y))"
+        }
+        for item in blipButtons {
+            let active = (item.zone.titleAr == zone.titleAr)
+            item.button.transform = active ? CGAffineTransform(scaleX: 1.28, y: 1.28) : .identity
+            item.button.layer.borderColor = (active ? Theme.goldAccent : UIColor.white).cgColor
+        }
+    }
+
+    /// Maps GTA V San Andreas world coordinates (-3500..3500, -3800..7200) onto normalized (0.12..0.88) canvas points.
+    private static func normalize(x: Float, y: Float) -> CGPoint {
+        let nx = CGFloat((x + 3000.0) / 6000.0)
+        let ny = CGFloat(1.0 - ((y + 3600.0) / 10800.0))
+        return CGPoint(x: max(0.12, min(0.88, nx)), y: max(0.10, min(0.90, ny)))
+    }
 }

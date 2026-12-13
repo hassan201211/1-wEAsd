@@ -284,6 +284,28 @@ final class GameSettings {
         set { defaults.set(newValue, forKey: "selectedServerIP") }
     }
 
+    enum OnlineSessionMode: String {
+        case solo, host, join
+    }
+    var onlineSessionMode: OnlineSessionMode {
+        get { OnlineSessionMode(rawValue: defaults.string(forKey: "onlineSessionMode") ?? "") ?? .solo }
+        set { defaults.set(newValue.rawValue, forKey: "onlineSessionMode") }
+    }
+    var onlineSessionCode: String {
+        get {
+            if let saved = defaults.string(forKey: "onlineSessionCode"), !saved.isEmpty { return saved }
+            let code = "FIVE-\(Int.random(in: 1000...9999))"
+            defaults.set(code, forKey: "onlineSessionCode")
+            return code
+        }
+        set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "onlineSessionCode") }
+    }
+    /// User's own custom GTA Online server address (ready to plug in anytime).
+    var customOnlineServerIP: String {
+        get { defaults.string(forKey: "customOnlineServerIP") ?? "" }
+        set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "customOnlineServerIP") }
+    }
+
     // Graphics. The default comes from the measured device tier.
     lazy var tier = DeviceTier.probe(capMB: memoryCapMB)
     var graphicsPreset: GraphicsPreset {

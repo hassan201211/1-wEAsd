@@ -228,13 +228,18 @@ struct FiveMVehicle: Equatable {
     var hash: UInt32 { Theme.joaat(model) }
 
     static let catalog: [FiveMVehicle] = [
-        // Supercars
+        // Supercars (VIP & Luxury)
         FiveMVehicle(model: "zentorno", nameAr: "زينتورنو · لامبورغيني", nameEn: "Pegassi Zentorno", category: .supercar, price: 725_000),
         FiveMVehicle(model: "t20", nameAr: "T20 · ماكلارين", nameEn: "Progen T20", category: .supercar, price: 950_000),
-        FiveMVehicle(model: "adder", nameAr: "أدير · بوغاتي", nameEn: "Truffade Adder", category: .supercar, price: 1_000_000),
+        FiveMVehicle(model: "adder", nameAr: "أدير · بوغاتي فايرون", nameEn: "Truffade Adder", category: .supercar, price: 1_000_000),
         FiveMVehicle(model: "osiris", nameAr: "أوسيريس · باغاني", nameEn: "Pegassi Osiris", category: .supercar, price: 890_000),
         FiveMVehicle(model: "turismor", nameAr: "توريسمو · فيراري", nameEn: "Grotti Turismo R", category: .supercar, price: 500_000),
         FiveMVehicle(model: "entityxf", nameAr: "إنتيتي · كوينيجسيج", nameEn: "Overflod Entity XF", category: .supercar, price: 795_000),
+        FiveMVehicle(model: "cheetah", nameAr: "تشيتا · فيراري إنزو", nameEn: "Grotti Cheetah", category: .supercar, price: 650_000),
+        FiveMVehicle(model: "vacca", nameAr: "فاكا · لامبورغيني غالاردو", nameEn: "Pegassi Vacca", category: .supercar, price: 340_000),
+        FiveMVehicle(model: "infernus", nameAr: "إنفيرنوس · لامبورغيني", nameEn: "Pegassi Infernus", category: .supercar, price: 440_000),
+        FiveMVehicle(model: "bullet", nameAr: "بوليت · فورد GT", nameEn: "Vapid Bullet", category: .supercar, price: 255_000),
+        FiveMVehicle(model: "voltic", nameAr: "فولتيك · تسلا رياضية", nameEn: "Coil Voltic", category: .supercar, price: 210_000),
 
         // Sports & Tuner
         FiveMVehicle(model: "elegy2", nameAr: "إليجي · نيسان GT-R", nameEn: "Annis Elegy RH8", category: .sports, price: 95_000),
@@ -242,28 +247,43 @@ struct FiveMVehicle: Equatable {
         FiveMVehicle(model: "comet2", nameAr: "كوميت · بورش 911", nameEn: "Pfister Comet", category: .sports, price: 140_000),
         FiveMVehicle(model: "jester", nameAr: "جيستر · هوندا NSX", nameEn: "Dinka Jester", category: .sports, price: 240_000),
         FiveMVehicle(model: "massacro", nameAr: "ماساكرو · أستون مارتن", nameEn: "Dewbauchee Massacro", category: .sports, price: 275_000),
+        FiveMVehicle(model: "banshee", nameAr: "بانشي · دودج فايبر", nameEn: "Bravado Banshee", category: .sports, price: 165_000),
+        FiveMVehicle(model: "feltzer2", nameAr: "فيلتزر · مرسيدس AMG", nameEn: "Benefactor Feltzer", category: .sports, price: 190_000),
+        FiveMVehicle(model: "carbonizzare", nameAr: "كاربونزاري · فيراري كاليفورنيا", nameEn: "Grotti Carbonizzare", category: .sports, price: 220_000),
+        FiveMVehicle(model: "coquette", nameAr: "كوكيت · كورفيت ستينغراي", nameEn: "Invetero Coquette", category: .sports, price: 175_000),
+        FiveMVehicle(model: "buffalo2", nameAr: "بافالو S · دودج تشارجر", nameEn: "Bravado Buffalo S", category: .sports, price: 115_000),
 
-        // Gang & Armored
+        // Gang, Muscle & Armored
         FiveMVehicle(model: "kuruma2", nameAr: "كوروما مدرعة بالكامل", nameEn: "Armored Kuruma", category: .gang, price: 525_000),
         FiveMVehicle(model: "insurgent", nameAr: "إنسيرجنت مدرعة ثقيلة", nameEn: "HVY Insurgent", category: .gang, price: 675_000),
         FiveMVehicle(model: "dominator", nameAr: "دومينيتور · موستنج", nameEn: "Vapid Dominator", category: .gang, price: 55_000),
+        FiveMVehicle(model: "gauntlet", nameAr: "غونتلت · دودج تشالنجر", nameEn: "Bravado Gauntlet", category: .gang, price: 62_000),
+        FiveMVehicle(model: "sabregt", nameAr: "سيبر توربو · كلاسيك عصابات", nameEn: "Declasse Sabre Turbo", category: .gang, price: 48_000),
         FiveMVehicle(model: "dubsta2", nameAr: "دوبستا · مرسيدس جي كلاس", nameEn: "Benefactor Dubsta", category: .gang, price: 185_000),
+        FiveMVehicle(model: "dubsta3", nameAr: "دوبستا 6x6 · مرسيدس سداسية", nameEn: "Benefactor Dubsta 6x6", category: .gang, price: 320_000),
         FiveMVehicle(model: "schafter2", nameAr: "شافتر · مرسيدس عصابات", nameEn: "Benefactor Schafter", category: .gang, price: 110_000),
+        FiveMVehicle(model: "sandking", nameAr: "ساند كينغ · فورد رابتر", nameEn: "Vapid Sandking XL", category: .gang, price: 78_000),
 
         // Police & Emergency
         FiveMVehicle(model: "police3", nameAr: "دورية شرطة LSPD حديثة", nameEn: "LSPD Interceptor", category: .emergency, price: 0),
+        FiveMVehicle(model: "police", nameAr: "دورية شرطة كراون فيكتوريا", nameEn: "LSPD Cruiser", category: .emergency, price: 0),
+        FiveMVehicle(model: "police2", nameAr: "دورية شرطة تشارجر LSPD", nameEn: "LSPD Buffalo", category: .emergency, price: 0),
+        FiveMVehicle(model: "riot", nameAr: "مدرعة مكافحة الشغب SWAT", nameEn: "Police Riot SWAT", category: .emergency, price: 0),
         FiveMVehicle(model: "fbi2", nameAr: "دفع رباعي استخبارات FIB", nameEn: "FIB Granger SUV", category: .emergency, price: 0),
         FiveMVehicle(model: "ambulance", nameAr: "سيارة إسعاف EMS", nameEn: "EMS Ambulance", category: .emergency, price: 0),
 
         // Bikes
         FiveMVehicle(model: "bati", nameAr: "دراجة Bati 801 سباق", nameEn: "Pegassi Bati 801", category: .bike, price: 35_000),
         FiveMVehicle(model: "hakuchou", nameAr: "هاكوتشو · هايابوسا", nameEn: "Shitzu Hakuchou", category: .bike, price: 82_000),
+        FiveMVehicle(model: "akuma", nameAr: "أكوما · سباق شوارع", nameEn: "Dinka Akuma", category: .bike, price: 29_000),
         FiveMVehicle(model: "sanchez", nameAr: "سانشيز · صحراوية", nameEn: "Maibatsu Sanchez", category: .bike, price: 18_000),
 
         // VIP Aircraft
         FiveMVehicle(model: "buzzard", nameAr: "مروحية Buzzard الحربية", nameEn: "Buzzard Attack Chopper", category: .aircraft, price: 0),
+        FiveMVehicle(model: "maverick", nameAr: "مروحية Maverick المدنية", nameEn: "Buckingham Maverick", category: .aircraft, price: 0),
         FiveMVehicle(model: "hydra", nameAr: "طائرة نفاثة Hydra VIP", nameEn: "Mammoth Hydra Jet", category: .aircraft, price: 0),
         FiveMVehicle(model: "lazer", nameAr: "مقاتلة P-996 Lazer VIP", nameEn: "P-996 Lazer Fighter", category: .aircraft, price: 0),
+        FiveMVehicle(model: "luxor", nameAr: "طائرة رجال الأعمال Luxor", nameEn: "Buckingham Luxor Jet", category: .aircraft, price: 0),
     ]
 
     static func byModel(_ model: String) -> FiveMVehicle? {
@@ -409,12 +429,16 @@ struct RPMapZone {
 
     static let all: [RPMapZone] = [
         RPMapZone(titleAr: "مركز شرطة LSPD", titleEn: "Mission Row LSPD", detailAr: "المقر الرئيسي للشرطة والدوريات", detailEn: "Main Police HQ & Patrol Dispatch", x: 428, y: -981, symbol: "star.circle.fill", color: .systemBlue),
-        RPMapZone(titleAr: "معرض السيارات والكراج", titleEn: "Luxury Car Dealership", detailAr: "شراء واستدعاء سيارات الحياة الواقعية", detailEn: "Buy & deliver custom RP vehicles", x: -56, y: -1096, symbol: "car.2.fill", color: .systemCyan),
+        RPMapZone(titleAr: "معرض السيارات والكراج المركزي", titleEn: "Central Car Dealership & Garage", detailAr: "شراء واستدعاء 45+ سيارة للحياة الواقعية", detailEn: "Buy & deliver 45+ custom RP vehicles", x: -56, y: -1096, symbol: "car.2.fill", color: .systemCyan),
         RPMapZone(titleAr: "برج بنك ميز (Maze Bank)", titleEn: "Maze Bank Tower", detailAr: "الحساب البنكي والرواتب والتحويلات", detailEn: "Central RP Bank & Business Hub", x: -75, y: -818, symbol: "banknote.fill", color: Theme.vipEmerald),
         RPMapZone(titleAr: "حي عصابة فاميليز (GSF)", titleEn: "Grove Street Families", detailAr: "شارع غروف · منطقة سيطرة فاميليز", detailEn: "Grove Street Turf HQ", x: -128, y: -1604, symbol: "shield.lefthalf.filled", color: .systemGreen),
         RPMapZone(titleAr: "حي عصابة بالاس (Ballas)", titleEn: "East Side Ballas Turf", detailAr: "منطقة ديفيس · مقر عصابة بالاس", detailEn: "Davis · Ballas Territory", x: 102, y: -1938, symbol: "flame.fill", color: Theme.rpPurple),
+        RPMapZone(titleAr: "حي عصابة فاغوس (Vagos)", titleEn: "Rancho Vagos Turf", detailAr: "رانشو · شرق لوس سانتوس", detailEn: "Rancho · Vagos Gang HQ", x: 332, y: -2039, symbol: "bolt.shield.fill", color: Theme.goldAccent),
+        RPMapZone(titleAr: "قصر مافيا فاينوود", titleEn: "Vinewood Cartel Estate", detailAr: "تلال فاينوود · مقر عمليات المافيا", detailEn: "Vinewood Hills · Cartel HQ", x: -1520, y: 138, symbol: "crown.fill", color: .systemPink),
         RPMapZone(titleAr: "مستشفى بيلبوكس EMS", titleEn: "Pillbox Hill EMS Hospital", detailAr: "مركز الإسعاف والعلاج الطبي", detailEn: "Emergency Medical Center", x: 298, y: -584, symbol: "cross.case.fill", color: .systemRed),
         RPMapZone(titleAr: "مطار لوس سانتوس الدولي LSIA", titleEn: "Los Santos Intl Airport", detailAr: "توصيل VIP والطيران المدني", detailEn: "VIP Chauffeur & Aviation Hub", x: -1038, y: -2738, symbol: "airplane", color: .systemOrange),
         RPMapZone(titleAr: "ميناء لوس سانتوس", titleEn: "Los Santos Docks", detailAr: "شحنات الميناء وعقود التهريب", detailEn: "Port Cargo & Smuggling Contracts", x: 1185, y: -3102, symbol: "shippingbox.fill", color: .systemYellow),
+        RPMapZone(titleAr: "صحراء ساندي شورز (Sandy Shores)", titleEn: "Sandy Shores Airstrip", detailAr: "المطار الصحراوي ومناطق التهريب الشمالية", detailEn: "Desert Airstrip & Outlaw Zone", x: 1740, y: 3270, symbol: "sun.dust.fill", color: .systemBrown),
+        RPMapZone(titleAr: "باليتو باي · الشمال (Paleto Bay)", titleEn: "Paleto Bay Sheriff & Bank", detailAr: "بلدة الشمال الساحلية وبنك باليتو", detailEn: "Northern Coastal Town & Bank", x: -115, y: 6465, symbol: "building.2.fill", color: .systemTeal),
     ]
 }
